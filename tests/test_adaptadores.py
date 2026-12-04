@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from medalhas.adaptadores import coletores
-from medalhas.adaptadores.coletores import egoi, ioai, itabirana, obm, obmep, obq, omif
+from medalhas.adaptadores.coletores import egoi, ioai, itabirana, obi, obm, obmep, obq, omif
 from medalhas.adaptadores.http import limites
 from medalhas.adaptadores.http.api_v1 import ParametroInvalido, parametros
 from medalhas.adaptadores.sqlite import conexao
@@ -88,6 +88,20 @@ class TestColetores(unittest.TestCase):
         self.assertEqual(itabirana._faixa("Medalha de Prata"), "Prata")
         self.assertEqual(itabirana._faixa("Medalha Elas em Destaque"), "Elas em Destaque")
         self.assertIsNone(itabirana._faixa("Nível 1"))
+
+    def test_quadro_da_obi_corrente(self):
+        pagina = """<h2>Quadro de Medalhas - OBI2026 - Modalidade Programação Nível Mirim</h2><table>
+            <tr><td colspan="2">Classif.</td><td>Nota<sup>1</sup}</td><td>Nome</td><td>Escola</td>
+                <td>Cidade</td><td>Estado</td></tr>
+            <tr><td><img src="/static/img/medalhinha_ouro.gif"></td><td>1</td><td>454</td><td>Ana Lima</td>
+                <td>EE X</td><td>Natal</td><td>RN</td></tr></table>"""
+        self.assertEqual(obi.ano_do_quadro(pagina), 2026)
+        self.assertEqual(obi.nivel_da_pagina(pagina, "pm"), "Programação Nível Mirim")
+        self.assertEqual(obi.ler_quadro(pagina), [{"pontos": "454", "nome": "Ana Lima", "escola": "EE X",
+                                                   "municipio": "Natal", "uf": "RN", "medalha": "Ouro"}])
+        indice = '<a href="/resultados/qmerito/p1/">P1</a><a href="/resultados/qmerito/pm/">PM</a>'
+        self.assertEqual(obi.quadros_correntes(indice), [
+            ("p1", f"{obi.BASE}/resultados/qmerito/p1/"), ("pm", f"{obi.BASE}/resultados/qmerito/pm/")])
 
     def test_edicoes_da_ioai_pelo_menu_do_site(self):
         menu = """<a href='https://ioai-official.org/bulgaria-2024/results/'>2024 Results &amp; awards</a>
