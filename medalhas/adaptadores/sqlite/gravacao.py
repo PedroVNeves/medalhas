@@ -235,7 +235,9 @@ def gravar_enderecos(con: sqlite3.Connection, alunos: dict, escolas: dict, cidad
     antigos += [(e, i) for e, i in _perfis_que_sumiram(con, anterior, alunos) if e not in ja_aceitos]
     enderecos = Enderecos([(i, i) for i in alunos],
                           [(e["id"], texto_escola(e["nome"], e["municipio"], e["uf"])) for e in por_tamanho],
-                          [(i, i) for i in cidades], antigos)
+                          [(i, i) for i in cidades], antigos,
+                          _paginas_que_sumiram(con, anterior, "escolas", "escola_chave", escolas),
+                          _paginas_que_sumiram(con, anterior, "cidades", "municipio_busca || '|' || uf", cidades))
     for tipo, grupo in ((ALUNO, alunos), (ESCOLA, escolas), (CIDADE, cidades)):
         for item in grupo.values():
             item["endereco"] = enderecos.de(tipo, item["id"])
@@ -278,6 +280,45 @@ def _perfis_que_sumiram(con: sqlite3.Connection, anterior: Path | None, alunos: 
             votos.setdefault(sumido, {}).setdefault(linha[0], 0)
             votos[sumido][linha[0]] += 1
     return [(enderecos[sumido] or slug(sumido), max(sorted(v), key=v.get)) for sumido, v in sorted(votos.items())]
+
+
+# Para escolas e cidades: a premiação sem o município (que é justamente o que pode ter mudado)
+_CHAVE_SEM_CIDADE = "competicao, ano, nivel, medalha, uf, nome_busca"
+
+
+def _paginas_que_sumiram(con: sqlite3.Connection, anterior: Path | None, tabela: str, coluna: str,
+                         existentes: dict) -> list[tuple[str, str]]:
+    """(endereço de uma escola ou cidade da base anterior que não existe mais, id da que ficou com a maior parte
+    das premiações dela). A cidade que troca de nome (municipios.NOMES_ATUAIS) muda de id, e as escolas dela
+    também (o id da escola tem o município): quem guardou o link chega à página nova.
+
+    tabela: "escolas" ou "cidades"; coluna: a expressão, na view medalhas, que dá o id da página."""
+    if not anterior or not anterior.exists():
+        return []
+    try:
+        velha = sqlite3.connect(f"file:{anterior}?mode=ro", uri=True)
+        try:
+            enderecos = {i: e for i, e in velha.execute(f"SELECT id, endereco FROM {tabela}") if i not in existentes}
+            if not enderecos:
+                return []
+            da_sumida: dict[tuple, list[str]] = {}
+            for linha in velha.execute(f"SELECT {coluna}, {_CHAVE_SEM_CIDADE} FROM medalhas"):
+                if linha[0] in enderecos:
+                    da_sumida.setdefault(linha[1:], []).append(linha[0])
+        finally:
+            velha.close()
+    except sqlite3.Error:
+        return []
+    votos: dict[str, dict[str, int]] = {}
+    for linha in con.execute(f"SELECT {coluna}, {_CHAVE_SEM_CIDADE} FROM medalhas"):
+        if linha[0] not in existentes:
+            continue
+        for sumida in da_sumida.get(linha[1:], ()):
+            votos.setdefault(sumida, {}).setdefault(linha[0], 0)
+            votos[sumida][linha[0]] += 1
+    # o oficial antigo e o montado pelo id antigo (o que o site usava nos links)
+    return [(endereco, max(sorted(v), key=v.get)) for s, v in sorted(votos.items())
+            for endereco in dict.fromkeys(filter(None, (enderecos[s], slug(s))))]
 
 
 def _enderecos_antigos(con: sqlite3.Connection) -> list[tuple[str, str]]:

@@ -41,14 +41,16 @@ class Enderecos:
     """Endereços oficiais de todas as páginas, nos dois sentidos (id -> endereço e endereço -> id)."""
 
     def __init__(self, alunos: Iterable[tuple[str, str]], escolas: Iterable[tuple[str, str]],
-                 cidades: Iterable[tuple[str, str]] = (), antigos_alunos: Iterable[tuple[str, str]] = ()):
+                 cidades: Iterable[tuple[str, str]] = (), antigos_alunos: Iterable[tuple[str, str]] = (),
+                 antigas_escolas: Iterable[tuple[str, str]] = (), antigas_cidades: Iterable[tuple[str, str]] = ()):
         """alunos, escolas e cidades: pares (id, texto de onde sai o endereço). A ordem dos pares decide quem
         fica com o endereço montado a partir do id quando dois ids dão o mesmo (o primeiro): passe primeiro
         os mais procurados.
 
         antigos_alunos: pares (endereço antigo, id) de perfis que deixaram de existir porque a grafia errada
         do nome foi corrigida (identidade.GRAFIAS_CORRIGIDAS). Continuam aceitos e levam ao perfil certo, mas
-        nunca tomam o endereço de outra pessoa.
+        nunca tomam o endereço de outra pessoa. antigas_escolas e antigas_cidades: o mesmo para escolas e
+        cidades que deixaram de existir (a cidade que trocou de nome, e as escolas dela, mudam de id).
         """
         self._oficial: dict[str, dict[str, str]] = {}
         self._ids: dict[str, dict[str, str]] = {}
@@ -72,9 +74,10 @@ class Enderecos:
             # endereço montado pelo site a partir do id, quando não coincide com o oficial
             for endereco, ident in pelo_id.items():
                 ids.setdefault(endereco, ident)
-        for endereco, ident in antigos_alunos:
-            if ident in self._oficial[ALUNO]:
-                self._ids[ALUNO].setdefault(endereco, ident)
+        for tipo, antigos in ((ALUNO, antigos_alunos), (ESCOLA, antigas_escolas), (CIDADE, antigas_cidades)):
+            for endereco, ident in antigos:
+                if ident in self._oficial[tipo]:
+                    self._ids[tipo].setdefault(endereco, ident)
 
     def de(self, tipo: str, ident: str) -> str | None:
         """Endereço oficial do aluno/escola, ou None se o id não existe."""
