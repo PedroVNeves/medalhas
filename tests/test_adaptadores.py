@@ -88,6 +88,18 @@ class TestColetores(unittest.TestCase):
         self.assertEqual(itabirana._faixa("Medalha de Prata"), "Prata")
         self.assertEqual(itabirana._faixa("Medalha Elas em Destaque"), "Elas em Destaque")
         self.assertIsNone(itabirana._faixa("Nível 1"))
+        # 2026: a premiação quebra em duas linhas no PDF, e a primeira metade vale como título
+        self.assertEqual(itabirana._faixa("Medalha Elas em"), "Elas em Destaque")
+        self.assertEqual(itabirana._faixa("Menção Honrosa Elas em"), "Menção Honrosa")
+
+    def test_pdfs_da_itabirana_em_qualquer_pasta_do_site(self):
+        pagina = """<a href="/static/pdfs/resultado/Resultado-Final-OIM-2024.pdf">a</a>
+            <a href="/noticias/premiados2026/geral.pdf">b</a> <a href="/noticias/premiados2026/geral.pdf">b</a>
+            <a href="https://www.olimpiadaitabirana.com.br/noticias/premiados2026/elas.pdf">c</a>
+            <a href="https://outro.site/x.pdf">d</a>"""
+        self.assertEqual(itabirana.pdfs_da_pagina(pagina), [
+            "/static/pdfs/resultado/Resultado-Final-OIM-2024.pdf", "/noticias/premiados2026/geral.pdf",
+            "/noticias/premiados2026/elas.pdf"])
 
     def test_quadro_da_obi_corrente(self):
         pagina = """<h2>Quadro de Medalhas - OBI2026 - Modalidade Programação Nível Mirim</h2><table>

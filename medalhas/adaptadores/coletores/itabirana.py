@@ -24,7 +24,9 @@ SITE = "https://www.olimpiadaitabirana.com.br"
 PRIMEIRO_ANO = 2018
 ELAS_EM_DESTAQUE = "Elas em Destaque"
 _FAIXAS = {"OURO": OURO, "PRATA": PRATA, "BRONZE": BRONZE, "MENCAO HONROSA": MENCAO, "MENCOES HONROSAS": MENCAO,
-           "ELAS EM DESTAQUE": ELAS_EM_DESTAQUE}
+           "ELAS EM DESTAQUE": ELAS_EM_DESTAQUE,
+           # 2026: "Medalha Elas em | Destaque" e "Menção Honrosa Elas em | Destaque" quebram em duas linhas
+           "ELAS EM": ELAS_EM_DESTAQUE, "MENCAO HONROSA ELAS EM": MENCAO, "MENCAO HONROSA ELAS EM DESTAQUE": MENCAO}
 _NIVEL = re.compile(r"^(?:N[ií]vel\s*)?(\d)$", re.I)
 _REDE = re.compile(r"^(P[uú]blica|Privada)", re.I)
 _INICIO_ESCOLA = re.compile(
@@ -85,6 +87,18 @@ def ler_pdf(paginas_do_pdf) -> list[dict]:
     return registros
 
 
+def pdfs_da_pagina(pagina: str) -> list[str]:
+    """Caminho (no próprio site) de cada PDF linkado na página de premiados, sem repetir, na ordem da página.
+
+    O lugar dos arquivos muda: /static/pdfs/… até 2025, /noticias/premiados2026/geral.pdf em 2026."""
+    achados = []
+    for href in re.findall(r'href="([^"]+\.pdf)"', pagina, re.I):
+        caminho = re.sub(r"^https?://(www\.)?olimpiadaitabirana\.com\.br", "", href, flags=re.I)
+        if caminho.startswith("/"):
+            achados.append(caminho)
+    return list(dict.fromkeys(achados))
+
+
 def coletar(log=print) -> list[Premiacao]:
     """Premiações de todas as edições desde 2018: cada PDF linkado na página de premiados do ano.
 
@@ -95,7 +109,7 @@ def coletar(log=print) -> list[Premiacao]:
     premiacoes: list[Premiacao] = []
     for ano in range(PRIMEIRO_ANO, time.localtime().tm_year + 1):
         pagina = baixar(f"{SITE}/noticias/premiados{ano}/") or ""
-        for href in dict.fromkeys(re.findall(r'href="(/static/pdfs/[^"]+\.pdf)"', pagina)):
+        for href in pdfs_da_pagina(pagina):
             conteudo = baixar_bytes(SITE + href)
             if not conteudo:
                 continue
