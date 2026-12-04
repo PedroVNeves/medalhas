@@ -6,6 +6,7 @@ from medalhas.dominio import (
     escolas,
     gamificacao,
     identidade,
+    municipios,
     pontuacao,
     ranking,
     sexo,
@@ -13,6 +14,7 @@ from medalhas.dominio import (
 from medalhas.dominio.premiacao import MENCAO
 from medalhas.dominio.texto import (
     capitalizar_nome,
+    consertar_codificacao,
     limpar_escola,
     limpar_nome,
     normalizar,
@@ -29,6 +31,29 @@ class TestTexto(unittest.TestCase):
     def test_normalizar(self):
         self.assertEqual(normalizar("  São  Paulo-SP "), "SAO PAULO SP")
         self.assertEqual(normalizar(None), "")
+
+    def test_consertar_codificacao(self):
+        self.assertEqual(consertar_codificacao("UBERLÃ‚NDIA"), "UBERLÂNDIA")
+        self.assertEqual(consertar_codificacao("VIÃ‡OSA"), "VIÇOSA")
+        self.assertEqual(consertar_codificacao("CARLOS DE OLIVEIRA JÃšNIOR"), "CARLOS DE OLIVEIRA JÚNIOR")
+        self.assertEqual(consertar_codificacao("SÃO JOÃO"), "SÃO JOÃO")   # Ã de verdade fica
+        self.assertEqual(consertar_codificacao("Conceição"), "Conceição")
+        self.assertIsNone(consertar_codificacao(None))
+
+    def test_municipio_atual(self):
+        self.assertEqual(municipios.municipio_atual("EMBU", "SP"), "Embu das Artes")
+        self.assertEqual(municipios.municipio_atual("S. J. dos Campos", "SP"), "São José dos Campos")
+        self.assertEqual(municipios.municipio_atual("Taguatinga", "DF"), "Brasília")
+        self.assertEqual(municipios.municipio_atual("Embu", "PR"), "Embu")      # a troca vale só no estado dela
+        self.assertEqual(municipios.municipio_atual("Natal", "RN"), "Natal")
+        self.assertIsNone(municipios.municipio_atual(None, "SP"))
+        self.assertEqual(municipios.municipio_atual("Embu", None), "Embu")
+
+    def test_tabela_de_municipios_sem_troca_que_nao_muda_nada(self):
+        for (antigo, uf), atual in municipios.NOMES_ATUAIS.items():
+            self.assertEqual(antigo, normalizar(antigo), antigo)   # a chave é o nome normalizado
+            self.assertNotEqual(normalizar(atual), antigo, antigo)
+            self.assertNotEqual(uf, "DF")
 
     def test_capitalizar_nome(self):
         self.assertEqual(capitalizar_nome("JOÃO DA SILVA"), "João da Silva")

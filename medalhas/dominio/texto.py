@@ -25,6 +25,36 @@ _TURMA = re.compile(r"\s+\d{1,2}\s?[ºª°]?\s?[A-Za-z]$")                # "7º
 _DIGITOS_NO_FIM = re.compile(r"(?<=[^\W\d_])\d+$")                     # "Pereira3" (nota de rodapé)
 
 
+# Acento em UTF-8 lido como Windows-1252 ("UBERLÃ‚NDIA", "JÃšNIOR"): o Ã ou Â seguido de um caractere que,
+# em Windows-1252, é um byte de continuação do UTF-8 (0x80–0xBF)
+_MOJIBAKE = re.compile("[ÂÃ][\u0080-¿ŒœŠšŸŽžƒˆ˜"
+                       "–—‘-‚“-„†-•…‰‹›€™]")
+
+
+def _bytes_cp1252(trecho: str) -> bytes:
+    # 0x81, 0x8D, 0x8F, 0x90 e 0x9D não existem no Windows-1252: chegam como o próprio código (latin-1)
+    return b"".join(c.encode("cp1252") if c not in "\x81\x8d\x8f\x90\x9d" else c.encode("latin-1") for c in trecho)
+
+
+def consertar_codificacao(texto: str | None) -> str | None:
+    """Desfaz o acento corrompido de texto UTF-8 lido como Windows-1252; o resto do texto fica como está.
+
+    >>> consertar_codificacao("UBERLÃ‚NDIA")
+    'UBERLÂNDIA'
+    >>> consertar_codificacao("JOÃO JÃšNIOR")
+    'JOÃO JÚNIOR'
+    """
+    if not texto or not _MOJIBAKE.search(texto):
+        return texto
+
+    def conserta(m: re.Match) -> str:
+        try:
+            return _bytes_cp1252(m.group(0)).decode("utf-8")
+        except UnicodeError:
+            return m.group(0)
+    return _MOJIBAKE.sub(conserta, texto)
+
+
 def limpar_nome(nome: str) -> str:
     """Nome de pessoa sem restos de HTML, e-mail, turma, nota de rodapé e pontuação solta no fim.
 

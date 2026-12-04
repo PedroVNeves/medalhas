@@ -3,9 +3,9 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from ..dominio import escolas, identidade, olimpiadas, pontuacao, sexo
+from ..dominio import escolas, identidade, municipios, olimpiadas, pontuacao, sexo
 from ..dominio.premiacao import Premiacao
-from ..dominio.texto import capitalizar_nome, limpar_escola, limpar_nome, normalizar
+from ..dominio.texto import capitalizar_nome, consertar_codificacao, limpar_escola, limpar_nome, normalizar
 from .portas import Coletor, RepositorioPremiacoes
 
 Log = Callable[[str], None]
@@ -36,11 +36,14 @@ def indexar(p: Premiacao) -> dict:
 
 
 def limpar(premiacoes: list[Premiacao]) -> list[Premiacao]:
-    """Tira a sujeira das listas oficiais (restos de HTML, e-mail e turma no nome; ver texto.limpar_nome) e
+    """Tira a sujeira das listas oficiais (acento corrompido; restos de HTML, e-mail e turma no nome, ver
+    texto.limpar_nome), troca o nome antigo ou abreviado do município pelo atual (municipios.municipio_atual) e
     descarta o que não dá para atribuir a ninguém: premiação sem nome ou sem ano."""
     limpas = []
     for p in premiacoes:
-        p["nome"], p["escola"] = limpar_nome(p["nome"]), limpar_escola(p.get("escola"))
+        p["nome"] = limpar_nome(consertar_codificacao(p["nome"]))
+        p["escola"] = limpar_escola(consertar_codificacao(p.get("escola")))
+        p["municipio"] = municipios.municipio_atual(consertar_codificacao(p.get("municipio")), p.get("uf"))
         if p["nome"] and p.get("ano"):
             limpas.append(p)
     return limpas

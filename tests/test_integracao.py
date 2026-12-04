@@ -19,6 +19,7 @@ from medalhas.adaptadores.http.servidor import Servidor
 from medalhas.adaptadores.sqlite import LeituraSqlite, RepositorioSqlite
 from medalhas.aplicacao.gerar_base import gerar_base
 from medalhas.aplicacao.portas import Criterios
+from medalhas.dominio.enderecos import slug
 from medalhas.dominio.escolas import palavras_da_busca
 
 
@@ -526,6 +527,31 @@ class TestPerfisQueSumiram(unittest.TestCase):
             with LeituraSqlite(caminho).sessao() as s:
                 self.assertEqual(s.enderecos().resolver("aluno", "teodora-vilar-al-arapiraca"),
                                  ("TEODORA VILAR|AL", "teodora-vilar-al"))
+
+
+class TestCidadeRenomeada(unittest.TestCase):
+    """A cidade que passa a ter o nome atual (municipios.NOMES_ATUAIS) muda de id, e as escolas dela também: os
+    endereços antigos continuam levando às páginas novas."""
+
+    def test_enderecos_antigos_da_cidade_e_da_escola(self):
+        from medalhas.dominio import municipios
+        premiacoes = lambda: [p("TEODORA VILAR", "SP", "OBMEP", 2012, "Ouro", "1", escola="EE Um", municipio="Embu"),
+                              p("CAIO LIMA", "SP", "OBMEP", 2012, "Prata", "1", escola="EE Um", municipio="Embu")]
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "medalhas.db"
+            with mock.patch.dict(municipios.NOMES_ATUAIS, clear=True):   # a geração de antes da tabela
+                gerar_base([ColetorFalso("OBMEP", premiacoes())], RepositorioSqlite(caminho), log=lambda _: None)
+            with LeituraSqlite(caminho).sessao() as s:
+                escola_antiga = s.enderecos().resolver("escola", "ee-um-embu-sp")
+                self.assertIsNotNone(escola_antiga)
+            gerar_base([ColetorFalso("OBMEP", premiacoes())], RepositorioSqlite(caminho), log=lambda _: None)
+            with LeituraSqlite(caminho).sessao() as s:
+                cidade = s.enderecos().resolver("cidade", "embu-sp")
+                escola = s.enderecos().resolver("escola", "ee-um-embu-sp")
+                pelo_id_antigo = s.enderecos().resolver("escola", slug(escola_antiga[0]))
+        self.assertEqual(cidade, ("EMBU DAS ARTES|SP", "embu-das-artes-sp"))
+        self.assertEqual(escola[1], "ee-um-embu-das-artes-sp")
+        self.assertEqual(pelo_id_antigo, escola)
 
 
 class TestPerfisSoComMencao(unittest.TestCase):

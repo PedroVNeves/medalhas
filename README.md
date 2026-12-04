@@ -209,6 +209,14 @@ A cidade é o par município + estado, como aparece nas listas (`/cidade/vitoria
 grafia com acento e limpa pontuação solta ("São Paulo\"" → "São Paulo"). O ranking de cidades soma as
 premiações com cidade conhecida; os "melhores alunos da cidade" contam só as medalhas ganhas lá.
 
+Na limpeza, o município ganha o nome atual da lista do IBGE (`dominio/municipios.py`): municípios renomeados
+(Embu → Embu das Artes, Governador Edison Lobão → Ribeirãozinho do Maranhão), grafias antigas (Parati → Paraty)
+e abreviações da OBM (S. J. dos Campos). No Distrito Federal, que tem um só município, as regiões
+administrativas (Taguatinga, Gama…) viram Brasília. Acentos corrompidos por uma leitura errada da codificação
+("UBERLÃ‚NDIA") também são desfeitos, em nomes, escolas e cidades. Assim, 99,99% das premiações com cidade
+caem num município do IBGE; as que sobram têm o estado errado na lista oficial. O endereço de uma cidade ou
+escola que muda de nome continua levando à página nova.
+
 ### Filtro de meninas
 
 As listas oficiais não informam o sexo, e adivinhar pelo nome erra. Por isso o filtro "Meninas"
