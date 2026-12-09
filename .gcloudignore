@@ -14,3 +14,6 @@ tests/
 data/exportar/
 data/*.tmp
 data/referencia/
+.claude/
+specs/
+CLAUDE.md

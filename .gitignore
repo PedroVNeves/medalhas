@@ -9,3 +9,8 @@ node_modules/
 
 # bases de referência para testar as regras de identidade (ex.: antes de uma junção à mão)
 data/referencia/
+
+# anotações de trabalho com o Claude Code: ficam só na máquina de quem desenvolve
+.claude/
+specs/
+CLAUDE.md
