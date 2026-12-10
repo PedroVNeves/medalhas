@@ -1,8 +1,9 @@
 """Coletor da OBMEP: relatórios de premiados em premiacao.obmep.org.br, por edição, medalha e rede.
 
 As menções honrosas ficam em listas por estado (verRelatorioPremiadosMencao-UF), fora da página nacional de
-premiados; são cerca de 50 mil por edição. Entram com mencoes=True, o padrão do build_db.py. A rede pública de
-2018 não tem lista (só a privada), e a de 2025 ainda não foi publicada."""
+premiados; são cerca de 50 mil por edição. Entram com mencoes=True, o padrão do build_db.py. A edição de 2025
+não tem a lista única do estado, só uma por nível (verRelatorioPremiadosMencao-UF.1, .2 e .3); a de 2024 tem
+as duas, com o mesmo conteúdo. A rede pública de 2018 não tem lista (só a privada)."""
 import re
 
 from ...dominio.premiacao import BRONZE, MENCAO, OURO, PRATA, UFS, Premiacao
@@ -13,6 +14,7 @@ INDICE = "https://www.obmep.org.br/premiados.htm"
 BASE = "http://premiacao.obmep.org.br"
 MEDALHAS = (OURO, PRATA, BRONZE)
 REDES = ((".do.htm", "Pública"), (".privada.do.htm", "Privada"))
+NIVEIS = ("1", "2", "3")
 ESFERAS = {"E": "Estadual", "M": "Municipal", "F": "Federal", "P": "Privada"}
 COLUNAS = {"nome": "nome", "escola": "escola", "tipo": "tipo", "municipio": "municipio", "município": "municipio",
            "uf": "uf", "medalha": "medalha"}
@@ -84,9 +86,25 @@ def _premiacoes(url: str, pasta: str, rede: str, medalha: str) -> tuple[int | No
     return ano, premiacoes
 
 
+def _mencoes_do_estado(pasta: str, uf: str, sufixo: str, rede: str) -> tuple[int | None, list[Premiacao]]:
+    """(ano, menções honrosas) de um estado e rede numa edição; (None, []) se a edição não publicou nenhuma lista.
+
+    Vale a lista única do estado. Só quando ela não existe são pedidas as listas por nível: assim as edições que
+    têm as duas (2024) não entram em dobro, e as que já eram lidas continuam com os mesmos endereços de fonte."""
+    relatorio = f"{BASE}/{pasta}/verRelatorioPremiadosMencao-{uf}"
+    ano, mencoes = _premiacoes(f"{relatorio}{sufixo}", pasta, rede, MENCAO)
+    if ano is not None:
+        return ano, mencoes
+    for nivel in NIVEIS:
+        ano_do_nivel, achadas = _premiacoes(f"{relatorio}.{nivel}{sufixo}", pasta, rede, MENCAO)
+        ano = ano or ano_do_nivel
+        mencoes += achadas
+    return ano, mencoes
+
+
 def coletar(log=print, mencoes: bool = False) -> list[Premiacao]:
     """Premiações de todas as edições: um relatório por medalha (ouro, prata, bronze) e rede (pública, privada).
-    Com mencoes=True, também as menções honrosas, numa lista por estado e rede.
+    Com mencoes=True, também as menções honrosas, por estado e rede (numa lista única ou numa por nível).
 
     Relatórios que não existem ou vêm sem tabela são pulados. O ano vem do título do relatório ou, sem ele,
     do nome da pasta; a esfera (E, M, F, P) vira o nome por extenso."""
@@ -110,8 +128,7 @@ def coletar(log=print, mencoes: bool = False) -> list[Premiacao]:
                 continue
             n, ano = 0, None
             for uf in UFS:
-                ano_uf, achadas = _premiacoes(f"{BASE}/{pasta}/verRelatorioPremiadosMencao-{uf}{sufixo}", pasta, rede,
-                                              MENCAO)
+                ano_uf, achadas = _mencoes_do_estado(pasta, uf, sufixo, rede)
                 ano, n = ano or ano_uf, n + len(achadas)
                 premiacoes.extend(achadas)
             log(f"OBMEP {ano or ano_da_pasta(pasta)} Menção {rede:7} {n:5} linhas  ({pasta})")

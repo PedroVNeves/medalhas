@@ -31,6 +31,66 @@ class TestColetores(unittest.TestCase):
         esperado = {"nome": "ANA LIMA", "escola": "EE X", "municipio": "Natal", "uf": "RN", "nivel": "1"}
         self.assertEqual(obmep.ler_relatorio(pagina), (2019, [esperado]))
 
+    def coletar_obmep(self, paginas: dict[str, str], **kw) -> tuple[list[dict], list[str]]:
+        """(premiações, endereços pedidos) de uma edição falsa, a '20obmep': `paginas` são as listas que existem
+        (o resto responde como 404)."""
+        pedidos = []
+
+        def baixar(url, esperado=None):
+            pedidos.append(url.rsplit("/", 1)[1])
+            return paginas.get(pedidos[-1])
+        with mock.patch.object(obmep, "baixar", baixar), \
+                mock.patch.object(obmep, "pastas_das_edicoes", return_value=["20obmep"]):
+            return obmep.coletar(log=lambda _: None, **kw), pedidos
+
+    @staticmethod
+    def lista_da_obmep(*niveis_e_nomes: tuple[str, str]) -> str:
+        """Lista de premiados no formato das edições recentes: coluna de posição sem título e um bloco por nível."""
+        blocos = "".join(
+            f"<tr><th colspan=7>Nível {nivel}</th></tr>"
+            "<tr><th></th><th>Nome</th><th>Escola</th><th>Tipo</th><th>Município</th><th>UF</th><th>Menção</th></tr>"
+            f"<tr><td>1</td><td>{nome}</td><td>EM UM</td><td>M</td><td>UMBUZEIRO</td><td>PB</td><td>Sim</td></tr>"
+            for nivel, nome in niveis_e_nomes)
+        return f"<h1>Alunos Premiados de Escolas Públicas - 20ª OBMEP 2025</h1><table>{blocos}</table>"
+
+    def test_mencoes_da_obmep_publicadas_so_por_nivel(self):
+        # a 20ª OBMEP (2025) não tem a lista única do estado: as menções saem numa lista por nível
+        premiacoes, _ = self.coletar_obmep({
+            "verRelatorioPremiadosOuro.do.htm": self.lista_da_obmep(("3", "ANA LIMA")),
+            "verRelatorioPremiadosMencao-PB.1.do.htm": self.lista_da_obmep(("1", "BIA COSTA")),
+            "verRelatorioPremiadosMencao-PB.2.do.htm": self.lista_da_obmep(("2", "NICOLAS SILVA")),
+        }, mencoes=True)
+        mencoes = [p for p in premiacoes if p["medalha"] == "Menção Honrosa"]
+        self.assertEqual([(p["nome"], p["nivel"], p["ano"], p["rede"], p["esfera"], p["uf"]) for p in mencoes],
+                         [("BIA COSTA", "1", 2025, "Pública", "Municipal", "PB"),
+                          ("NICOLAS SILVA", "2", 2025, "Pública", "Municipal", "PB")])
+        self.assertEqual(mencoes[1]["fonte"],   # o link é o da lista em que a pessoa está
+                         "http://premiacao.obmep.org.br/20obmep/verRelatorioPremiadosMencao-PB.2.do.htm")
+        self.assertEqual(len(premiacoes), 3)    # o ouro e as duas menções
+
+    def test_mencoes_da_obmep_com_lista_unica_nao_entram_duas_vezes(self):
+        # a 19ª (2024) tem a lista única e as por nível, com o mesmo conteúdo: vale a única, e só ela é pedida
+        premiacoes, pedidos = self.coletar_obmep({
+            "verRelatorioPremiadosOuro.do.htm": self.lista_da_obmep(("3", "ANA LIMA")),
+            "verRelatorioPremiadosMencao-PB.do.htm": self.lista_da_obmep(("1", "BIA COSTA"), ("2", "NICOLAS SILVA")),
+            "verRelatorioPremiadosMencao-PB.1.do.htm": self.lista_da_obmep(("1", "BIA COSTA")),
+            "verRelatorioPremiadosMencao-PB.2.do.htm": self.lista_da_obmep(("2", "NICOLAS SILVA")),
+        }, mencoes=True)
+        mencoes = [p for p in premiacoes if p["medalha"] == "Menção Honrosa"]
+        self.assertEqual([(p["nome"], p["nivel"]) for p in mencoes], [("BIA COSTA", "1"), ("NICOLAS SILVA", "2")])
+        self.assertTrue(all(p["fonte"].endswith("Mencao-PB.do.htm") for p in mencoes))
+        self.assertNotIn("verRelatorioPremiadosMencao-PB.1.do.htm", pedidos)
+        # rede que a edição não premiou: nenhuma lista de menção é pedida, nem a única nem as por nível
+        self.assertFalse([p for p in pedidos if "Mencao" in p and ".privada." in p])
+
+    def test_obmep_sem_mencoes_nao_pede_as_listas_de_mencao(self):
+        premiacoes, pedidos = self.coletar_obmep({
+            "verRelatorioPremiadosOuro.do.htm": self.lista_da_obmep(("3", "ANA LIMA")),
+            "verRelatorioPremiadosMencao-PB.2.do.htm": self.lista_da_obmep(("2", "NICOLAS SILVA")),
+        })
+        self.assertEqual([p["nome"] for p in premiacoes], ["ANA LIMA"])
+        self.assertFalse([p for p in pedidos if "Mencao" in p])
+
     def test_tabelas_da_obm_e_das_internacionais(self):
         tabela = ('<table><tr><th>Nome</th><th>Prêmio</th><th>Cidade – Estado</th></tr>'
                   '<tr><td>Ana <b>Lima</b></td><td>Ouro</td><td>Fortaleza – CE</td></tr><tr><td> </td></tr>'
