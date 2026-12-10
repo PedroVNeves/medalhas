@@ -76,7 +76,7 @@ python server.py                        # http://localhost:8000
 ```
 
 - Requer **Python 3.10+**. O servidor usa só a biblioteca padrão.
-- A base completa (`python build_db.py`, com as ~720 mil menções honrosas da OBMEP) leva uns 5 minutos e chega
+- A base completa (`python build_db.py`, com as ~810 mil menções honrosas da OBMEP) leva uns 5 minutos e chega
   a 3,5 GB de memória. Para desenvolver, a base sem menções basta; use a completa só para medir uma mudança
   que dependa delas.
 - Na primeira vez a coleta baixa as listas oficiais (alguns minutos). Depois elas ficam em `cache/` e a base é

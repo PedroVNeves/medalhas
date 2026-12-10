@@ -10,8 +10,8 @@ tabelas, cada um num formato, muitos difíceis de achar. O Medalhas coleta essas
 quando duas premiações são da mesma pessoa ou da mesma escola, e deixa tudo pesquisável. Cada premiação
 mantém o link da página oficial de onde veio, para conferência.
 
-Hoje são **23 olimpíadas**, de **1979 a 2026**: cerca de **854 mil premiações** (728 mil menções honrosas,
-quase todas da OBMEP) de **608 mil alunos**, **58 mil escolas** e **5.600 cidades**.
+Hoje são **23 olimpíadas**, de **1979 a 2026**: cerca de **949 mil premiações** (821 mil menções honrosas,
+quase todas da OBMEP) de **663 mil alunos**, **59 mil escolas** e **5.600 cidades**.
 
 > Projeto pessoal e independente, feito por **Pedro Neves**. Não tem vínculo com as olimpíadas, a SBM, o
 > IMPA nem qualquer órgão público. Correções, remoção de dados e contato:
@@ -64,10 +64,10 @@ python build_db.py   # baixa as listas oficiais e gera data/medalhas.db (alguns 
 python server.py     # abre o site em http://localhost:8000
 ```
 
-- As menções honrosas da OBMEP (cerca de 720 mil) entram na base: a geração leva uns 5 minutos e até 3,5 GB
+- As menções honrosas da OBMEP (cerca de 810 mil) entram na base: a geração leva uns 5 minutos e até 3,5 GB
   de memória. `python build_db.py --sem-mencoes-obmep` gera uma base bem menor para testes locais (não publique
   assim: a base publicada tem as menções). A OBMEP publica as menções por estado, fora da lista nacional de
-  premiados; a rede pública de 2018 não tem lista (só a privada) e a edição de 2025 ainda não foi publicada.
+  premiados; na rede pública de 2018 e na edição de 2025, cada estado tem uma lista por nível em vez de uma só.
 - `python build_db.py --refresh` apaga o cache e baixa tudo de novo (use quando sair um ano novo). Sem
   `--refresh`, as páginas já baixadas ficam em `cache/` e a base é regerada em segundos.
 - Se alguma fonte falhar (ou vier vazia), a base **não** é gravada e a anterior continua valendo: uma base

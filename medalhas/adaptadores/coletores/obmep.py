@@ -1,9 +1,9 @@
 """Coletor da OBMEP: relatórios de premiados em premiacao.obmep.org.br, por edição, medalha e rede.
 
 As menções honrosas ficam em listas por estado (verRelatorioPremiadosMencao-UF), fora da página nacional de
-premiados; são cerca de 50 mil por edição. Entram com mencoes=True, o padrão do build_db.py. A edição de 2025
-não tem a lista única do estado, só uma por nível (verRelatorioPremiadosMencao-UF.1, .2 e .3); a de 2024 tem
-as duas, com o mesmo conteúdo. A rede pública de 2018 não tem lista (só a privada)."""
+premiados; são cerca de 50 mil por edição. Entram com mencoes=True, o padrão do build_db.py. A rede pública
+de 2018 e a edição de 2025 não têm a lista única do estado, só uma por nível
+(verRelatorioPremiadosMencao-UF.1, .2 e .3); a edição de 2024 tem as duas, com o mesmo conteúdo."""
 import re
 
 from ...dominio.premiacao import BRONZE, MENCAO, OURO, PRATA, UFS, Premiacao
