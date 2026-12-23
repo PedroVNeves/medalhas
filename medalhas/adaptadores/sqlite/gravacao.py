@@ -301,6 +301,7 @@ def _perfis_que_sumiram(con: sqlite3.Connection, anterior: Path | None, alunos: 
         for sumido in do_sumido.get(linha[1:], ()):
             votos.setdefault(sumido, {}).setdefault(linha[0], 0)
             votos[sumido][linha[0]] += 1
+    _votar_sem_o_lugar(con, "aluno_id", alunos, do_sumido, votos)
     return [(enderecos[sumido] or slug(sumido), max(sorted(v), key=v.get)) for sumido, v in sorted(votos.items())]
 
 
@@ -338,9 +339,39 @@ def _paginas_que_sumiram(con: sqlite3.Connection, anterior: Path | None, tabela:
         for sumida in da_sumida.get(linha[1:], ()):
             votos.setdefault(sumida, {}).setdefault(linha[0], 0)
             votos[sumida][linha[0]] += 1
+    _votar_sem_o_lugar(con, coluna, existentes, da_sumida, votos)
     # o oficial antigo e o montado pelo id antigo (o que o site usava nos links)
     return [(endereco, max(sorted(v), key=v.get)) for s, v in sorted(votos.items())
             for endereco in dict.fromkeys(filter(None, (enderecos[s], slug(s))))]
+
+
+def _votar_sem_o_lugar(con: sqlite3.Connection, coluna: str, existentes: dict, sumidos: dict[tuple, list[str]],
+                       votos: dict[str, dict[str, int]]) -> None:
+    """Completa votos com as páginas que sumiram e não acharam destino porque o estado das premiações mudou: quem
+    vinha de uma lista sem estado (Itabirana, OMIF) ganha um quando aparece em outra olimpíada.
+
+    A premiação é procurada sem o estado nem a cidade, e só vale se hoje é de uma página só: com homônimos
+    premiados na mesma edição, nível e medalha, o endereço não leva a ninguém.
+
+    coluna: a expressão, na view medalhas, que dá o id da página; sumidos: {chave da premiação: ids que sumiram}, com
+    olimpíada, ano, nível e medalha no começo da chave e o nome no fim."""
+    faltam: dict[tuple, list[str]] = {}
+    for chave, ids in sumidos.items():
+        for sumido in ids:
+            if sumido not in votos:
+                faltam.setdefault((*chave[:4], chave[-1]), []).append(sumido)
+    if not faltam:
+        return
+    donos: dict[tuple, set[str]] = {}
+    for dono, *chave in con.execute(f"SELECT {coluna}, competicao, ano, nivel, medalha, nome_busca FROM medalhas"):
+        if tuple(chave) in faltam:
+            donos.setdefault(tuple(chave), set()).add(dono)
+    for chave, possiveis in donos.items():
+        dono = next(iter(possiveis))
+        if len(possiveis) == 1 and dono in existentes:
+            for sumido in faltam[chave]:
+                do_sumido = votos.setdefault(sumido, {})
+                do_sumido[dono] = do_sumido.get(dono, 0) + 1
 
 
 def _enderecos_herdados(anterior: Path | None, tipo: str, tabela: str, existentes: dict,

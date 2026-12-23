@@ -562,6 +562,27 @@ class TestPerfisQueSumiram(unittest.TestCase):
                 self.assertEqual(s.enderecos().resolver("aluno", "teodora-vilar-al-arapiraca"),
                                  ("TEODORA VILAR|AL", "teodora-vilar-al"))
 
+    def test_perfil_sem_estado_que_ganha_um(self):
+        # a Itabirana não informa o estado; ele vem quando a pessoa é premiada em outra olimpíada
+        sem_uf = p("TEODORA VILAR BRAGANCA", None, "OITM", 2025, "Prata", "1", escola="Colégio Um")
+        obmep = p("TEODORA VILAR BRAGANCA", "CE", "OBMEP", 2026, "Ouro", "1", escola="Colégio Um", municipio="Sobral")
+        outros = [p(f"FULANO{i} BELTRANO{i}", "RR", "OBMEP", 2020, "Ouro") for i in range(50)]
+        homonimas = [p("BIA LIMA", None, "OITM", 2025, "Prata", "1", escola="Colégio Dois")]
+        # depois, duas pessoas com o nome, a mesma edição, nível e medalha: não dá para saber de quem era o endereço
+        separadas = [p("BIA LIMA", uf, "OITM", 2025, "Prata", "1", escola="Colégio Dois") for uf in ("SP", "PE")]
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "medalhas.db"
+            for premiacoes in ([sem_uf, *homonimas, *outros], [sem_uf, obmep, *separadas, *outros]):
+                gerar_base([ColetorFalso("OBMEP", [dict(x) for x in premiacoes])], RepositorioSqlite(caminho),
+                           log=lambda _: None)
+                with LeituraSqlite(caminho).sessao() as s:
+                    antiga = s.enderecos().resolver("aluno", "teodora-vilar-braganca")
+                    ambigua = s.enderecos().resolver("aluno", "bia-lima")
+                    if premiacoes[1] is not obmep:
+                        self.assertEqual((antiga[0], ambigua[0]), ("TEODORA VILAR BRAGANCA|", "BIA LIMA|"))
+        self.assertEqual(antiga, ("TEODORA VILAR BRAGANCA|CE", "teodora-vilar-braganca-ce"))
+        self.assertIsNone(ambigua)
+
     def test_escola_que_muda_de_nome_exibido_mantem_o_endereco(self):
         def base(escola, vezes):
             return [p("TEODORA VILAR", "AL", "OBMEP", 2015 + i, "Prata", "2", escola=escola, municipio="Maceió")
