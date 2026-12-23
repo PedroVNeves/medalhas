@@ -115,7 +115,7 @@ def filtros(params: dict, sessao: SessaoDeLeitura) -> dict:
         sexo = _SEXOS.get(normalizar(params["sexo"]))
         if not sexo:
             raise ParametroInvalido("sexo aceita só 'F': alunas premiadas em olimpíadas ou etapas só para meninas "
-                                    "(EGMO, PAGMO, EGOI, Elas em Destaque da Itabirana); as listas oficiais não "
+                                    "(EGMO, PAGMO, EGOI, TM², Elas em Destaque da Itabirana); as listas oficiais não "
                                     "informam o sexo dos demais")
         f["sexo"] = sexo
     if params.get("municipio"):

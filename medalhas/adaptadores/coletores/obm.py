@@ -14,7 +14,7 @@ COLUNAS = {
 }
 
 # Rótulos de nível que aparecem no texto antes de cada tabela
-_NIVEIS = [
+NIVEIS = [
     (r"universit", "Universitário"),
     (r"j[úu]nior", "Júnior"),
     (r"s[êe]nior", "Sênior"),
@@ -30,10 +30,10 @@ def paginas_dos_anos() -> list[str]:
     return sorted(set(re.findall(r"https://www\.obm\.org\.br/premiados-obm-\d{4}/", pagina)))
 
 
-def nivel_no_texto(t: str) -> str | None:
+def nivel_no_texto(t: str, niveis: list[tuple[str, str]] = NIVEIS) -> str | None:
     """O último rótulo de nível que aparece no texto (o mais próximo da tabela seguinte)."""
     melhor, posicao = None, -1
-    for padrao, rotulo in _NIVEIS:
+    for padrao, rotulo in niveis:
         for m in re.finditer(padrao, t, re.I):
             if m.start() > posicao:
                 melhor, posicao = rotulo, m.start()
@@ -64,24 +64,25 @@ def separar_cidade(valor: str | None) -> tuple[str | None, str | None]:
     return valor or None, None
 
 
-def ler_pagina(pagina: str) -> tuple[int | None, list[dict]]:
+def ler_pagina(pagina: str, nomes_das_colunas: dict[str, str | None] = COLUNAS,
+               niveis: list[tuple[str, str]] = NIVEIS) -> tuple[int | None, list[dict]]:
     """(ano do título ou None, linhas) de uma página de premiados.
 
     Cada tabela recebe o nível citado no texto entre ela e a tabela anterior. As colunas vêm do cabeçalho
-    (COLUNAS); tabela sem cabeçalho é lida como Nome | Prêmio | Cidade."""
+    (nomes_das_colunas); tabela sem cabeçalho é lida como Nome | Prêmio | Cidade."""
     corpo = corpo_do_artigo(pagina)
     m = re.search(r"Premiados\s*(?:&#8211;|–|-)?\s*OBM\s*(?:&#8211;|–|-)?\s*(\d{4})", pagina)
     ano = int(m.group(1)) if m else None
 
     linhas, fim_anterior = [], 0
     for tabela in re.finditer(r"<table\b.*?</table>", corpo, re.S | re.I):
-        nivel = nivel_no_texto(texto(corpo[fim_anterior:tabela.start()]))
+        nivel = nivel_no_texto(texto(corpo[fim_anterior:tabela.start()]), niveis)
         fim_anterior = tabela.end()
         colunas = None
         for celulas in celulas_das_linhas(tabela.group(0)):
             minusculas = [c.lower() for c in celulas]
             if "nome" in minusculas:
-                colunas = [COLUNAS.get(c) for c in minusculas]
+                colunas = [nomes_das_colunas.get(c) for c in minusculas]
                 continue
             if colunas is None:   # tabela sem cabeçalho: Nome | Prêmio | Cidade
                 colunas = ["nome", "premio", "cidade"]

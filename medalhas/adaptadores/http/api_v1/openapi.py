@@ -36,8 +36,8 @@ FILTROS = [
     _parametro("ano_de", "A partir do ano", "integer"),
     _parametro("ano_ate", "Até o ano", "integer"),
     _parametro("rede", "publica ou privada"),
-    _parametro("sexo", "F: só alunas premiadas em olimpíadas só para meninas (EGMO, PAGMO, EGOI), com todas as "
-                       "premiações delas"),
+    _parametro("sexo", "F: só alunas premiadas em olimpíadas só para meninas (EGMO, PAGMO, EGOI, TM²), com todas "
+                       "as premiações delas"),
 ]
 PAGINA = [_parametro("limite", "Itens por página", "integer"),
           _parametro("offset", "Quantos itens pular", "integer")]

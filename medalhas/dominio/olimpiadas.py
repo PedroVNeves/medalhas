@@ -82,6 +82,8 @@ CATALOGO: dict[str, Olimpiada] = {o.sigla: o for o in [
     # regional (MG), com alunos do país todo; "Elas em Destaque" (só meninas) vale como bronze
     Olimpiada("OITM", "Olimpíada Itabirana de Matemática", "Matemática", "https://www.olimpiadaitabirana.com.br",
               escala="REGIONAL", pontua_outros_premios=True),
+    # brasileira, só para meninas (convidadas pelo desempenho em outras olimpíadas); fora do edital do IMPA
+    Olimpiada("TM2", "Torneio Meninas na Matemática (TM²)", "Matemática", "https://www.tm2.org.br", escala="OBMEP"),
 ]}
 
 

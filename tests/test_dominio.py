@@ -548,6 +548,10 @@ class TestSexo(unittest.TestCase):
         self.assertEqual(sexo.marcar_meninas(ps), 1)
         self.assertEqual([p["sexo"] for p in ps], [None, "F", "F", None])   # Maria: não há como saber
 
+    def test_o_tm2_e_so_para_meninas(self):
+        p = {**premiacao("Maria Souza", "SP", "TM2"), "aluno_id": "MARIA SOUZA|SP"}
+        self.assertEqual(sexo.marcar_meninas([p]), 1)
+
 
 class TestRanking(unittest.TestCase):
     def itens(self):

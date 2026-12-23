@@ -8,7 +8,7 @@ from functools import partial
 
 from ...dominio.olimpiadas import CATALOGO
 from ...dominio.premiacao import Premiacao
-from . import egoi, imo, ioai, itabirana, obi, obm, obm_internacional, obmep, obq, omif
+from . import aobm, egoi, imo, ioai, itabirana, obi, obm, obm_internacional, obmep, obq, omif
 
 Log = Callable[[str], None]
 
@@ -40,6 +40,8 @@ def todos(mencoes_obmep: bool = False) -> list[ColetorDeFuncao]:
             funcao = _ESPECIFICOS[sigla]
         elif sigla in obm_internacional.SIGLAS:
             funcao = partial(obm_internacional.coletar, sigla)
+        elif sigla in aobm.COMPETICOES:
+            funcao = partial(aobm.coletar, sigla)
         else:
             raise LookupError(f"olimpíada {sigla} está no catálogo mas não tem coletor registrado")
         coletores.append(ColetorDeFuncao(sigla, funcao))

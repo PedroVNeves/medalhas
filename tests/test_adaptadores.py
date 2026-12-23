@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from medalhas.adaptadores import coletores
-from medalhas.adaptadores.coletores import egoi, ioai, itabirana, obi, obm, obmep, obq, omif
+from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, obi, obm, obmep, obq, omif
 from medalhas.adaptadores.http import limites
 from medalhas.adaptadores.http.api_v1 import ParametroInvalido, parametros
 from medalhas.adaptadores.sqlite import conexao
@@ -258,6 +258,52 @@ class TestColetores(unittest.TestCase):
         self.assertEqual(ioai.ler_resultados(pagina), [
             {"nome": "Miguel Vale", "medalha": "Prata", "pontos": "171,1"},
             {"nome": "Rafa Lima", "medalha": "Menção Honrosa", "pontos": "18"}])
+
+
+class TestCompeticoesDaAOBM(unittest.TestCase):
+    """TM²: um índice com o link de cada edição, e uma página por edição."""
+
+    def coletar(self, sigla, paginas):
+        """Premiações de `sigla`, com `paginas` (endereço -> página) no lugar da internet."""
+        with mock.patch.object(aobm, "baixar", side_effect=lambda url, **_: paginas.get(url)):
+            return aobm.coletar(sigla, log=lambda _: None)
+
+    @staticmethod
+    def tabela(*linhas):
+        return "<table>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in linha) + "</tr>" for linha in linhas) \
+            + "</table>"
+
+    def test_edicoes_vem_do_texto_do_link(self):
+        indice = ('<a href="https://x/regulamento/">Regulamento 2026</a>'
+                  '<a class="b" href="https://x/lista-2022/"><b>2ª Copa Um</b> 2023</a>'   # o endereço traz outro ano
+                  '<a href="https://x/1/">1ª Copa Um 2022</a><a href="https://x/1/">1ª Copa Um 2022</a>'
+                  '<a href="https://x/copa/">Copa Um</a>')
+        self.assertEqual(aobm.edicoes(indice, "Copa Um"), [(2022, "https://x/1/"), (2023, "https://x/lista-2022/")])
+
+    def test_tm2_le_as_colunas_e_os_niveis_de_cada_ano(self):
+        titulo = "Torneio Meninas na Matemática"
+        ps = self.coletar("TM2", {
+            aobm.COMPETICOES["TM2"].indice: f'<a href="u21">2º {titulo} - 2021</a><a href="u25">6º {titulo} - 2025</a>',
+            "u21": "<p>Nível A (8º e 9º anos)</p>" + self.tabela(
+                ("NOME", "CIDADE", "Total", "Premiação"), ("Ana Lima", "RECIFE ( PE)", "32", "OURO")) +
+                "<p>Nível B Ensino Médio</p>" + self.tabela(
+                ("Nome", "NASCIMENTO", "Total", "Premiação"), ("Bia Reis", "NATAL (RN )", "22", "Menção Honrosa")),
+            "u25": "<p>Nível 1 (6º e 7º anos)</p>" + self.tabela(
+                ("Nome", "Cidade/Estado", "Pontos", "Prêmios"), ("Clara Dias", "Belém - PA", "18", "Prata"),
+                ("", "", "", "")),
+        })
+        self.assertEqual(
+            [(p["ano"], p["nivel"], p["nome"], p["municipio"], p["uf"], p["medalha"], p["premio"], p["pontos"],
+              p["fonte"]) for p in ps],
+            [(2021, "A", "Ana Lima", "RECIFE", "PE", "Ouro", "Ouro", "32", "u21"),
+             (2021, "B", "Bia Reis", "NATAL", "RN", "Menção Honrosa", "Menção Honrosa", "22", "u21"),
+             (2025, "1", "Clara Dias", "Belém", "PA", "Prata", "Prata", "18", "u25")])
+
+    def test_edicao_que_nao_abre_ou_vem_vazia_e_falha(self):
+        indice = {aobm.COMPETICOES["TM2"].indice: '<a href="u">1º Torneio Meninas na Matemática - 2019</a>'}
+        for pagina in ({}, {"u": self.tabela(("Nome", "Prêmio"))}):
+            with self.assertRaises(LookupError):
+                self.coletar("TM2", {**indice, **pagina})
 
 
 class TestLimites(unittest.TestCase):
