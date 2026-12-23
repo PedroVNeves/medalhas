@@ -5,11 +5,13 @@ Não usa a base real nem a internet.
 import http.client
 import json
 import re
+import sqlite3
 import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
+from contextlib import closing
 from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
@@ -504,6 +506,32 @@ class TestGrafiasJuntadas(unittest.TestCase):
                 resumo, lista = s.aluno("ZULEICA MARTA PRADO LINS|AL", Criterios())
                 self.assertIsNone(s.aluno("ZULEICA MARTA P LINS|AL", Criterios()))
         self.assertEqual((resumo["nome"], resumo["total"], len(lista)), ("Zuleica Marta Prado Lins", 2, 2))
+
+
+class TestEscolaDoEstadoDoPerfil(unittest.TestCase):
+    """Quem mudou de estado aparece na busca e nos rankings com a escola e a cidade do estado do perfil."""
+
+    def ficha(self, premiacoes) -> tuple:
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "medalhas.db"
+            reunidos = {"ZULEICA TUPIARA|PA": "ZULEICA TUPIARA|AM"}
+            with mock.patch("medalhas.dominio.identidade.PERFIS_REUNIDOS", reunidos):
+                gerar_base([ColetorFalso("OBMEP", premiacoes)], RepositorioSqlite(caminho), log=lambda _: None)
+            with closing(sqlite3.connect(caminho)) as con:
+                return con.execute("SELECT uf, escola, municipio FROM alunos WHERE nome = 'Zuleica Tupiara'").fetchone()
+
+    def test_medalha_num_estado_e_mencao_no_outro(self):
+        para = p("ZULEICA TUPIARA", "PA", "OBMEP", 2021, "Prata", "2", "EM Um", "Oriximiná")
+        manaus = p("ZULEICA TUPIARA", "AM", "OBMEP", 2023, "Menção Honrosa", "3", "IFAM", "Manaus")
+        self.assertEqual(self.ficha([para, manaus]), ("AM", "IFAM", "Manaus"))
+        # sem escola nem cidade no estado do perfil, valem as que existem
+        self.assertEqual(self.ficha([para, {**manaus, "escola": None, "municipio": None}]),
+                         ("AM", "EM Um", "Oriximiná"))
+
+    def test_no_mesmo_estado_a_medalha_continua_decidindo(self):
+        self.assertEqual(self.ficha([p("ZULEICA TUPIARA", "AM", "OBMEP", 2021, "Prata", "2", "EM Um", "Tefé"),
+                                     p("ZULEICA TUPIARA", "AM", "OBMEP", 2023, "Menção Honrosa", "3", "IFAM",
+                                       "Manaus")]), ("AM", "EM Um", "Tefé"))
 
 
 class TestPerfisQueSumiram(unittest.TestCase):

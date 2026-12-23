@@ -107,6 +107,14 @@ def _zerado(base: dict) -> dict:
             **{c: 0 for c in _MEDALHAS_EDITAL}}
 
 
+def _marcar(item: dict, marca: str, vale: object) -> None:
+    """Põe ou tira a marca do item (só quem a tem ocupa memória: são centenas de milhares de alunos)."""
+    if vale:
+        item[marca] = True
+    else:
+        item.pop(marca, None)
+
+
 def gravar_resumos(con: sqlite3.Connection, absorvidos: dict[str, str] | None = None,
                    anterior: Path | None = None) -> None:
     """Tabelas alunos, escolas e cidades: totais, pontos e posição nacional/estadual em cada método; depois os
@@ -116,7 +124,8 @@ def gravar_resumos(con: sqlite3.Connection, absorvidos: dict[str, str] | None = 
     município, rede e esfera é sempre o mais recente. A UF do aluno é a do id (a UF principal escolhida pela
     regra de identidade), para o perfil e a posição estadual baterem com ele. O nome exibido é a grafia do id:
     num perfil que juntou grafias diferentes (identidade.juntar_grafias), as outras ficam nas premiações e na
-    busca, e o título bate com o endereço.
+    busca, e o título bate com o endereço. A escola e a cidade são as do estado do perfil, se houver: quem mudou de
+    estado e tem as medalhas num e só menções no outro apareceria com a cidade de um e a sigla do outro.
 
     absorvidos: {id de perfil que deixou de existir: id do perfil que o recebeu}, para os endereços antigos.
     """
@@ -148,9 +157,14 @@ def gravar_resumos(con: sqlite3.Connection, absorvidos: dict[str, str] | None = 
             a["nome"] = nome   # a OBM publica nomes com acento e caixa mista: é a grafia mais fiel
         a["comps"].add(competicao)
         a["uf"] = a["uf"] or uf
-        a["escola"] = a["escola"] or escola
+        do_estado = uf == a["uf"]
+        if escola and (not a["escola"] or (do_estado and "escola_de_fora" in a)):
+            a["escola"], a["escola_chave"] = escola, chave or None
+            _marcar(a, "escola_de_fora", uf and not do_estado)
         a["escola_chave"] = a["escola_chave"] or (chave or None)
-        a["municipio"] = a["municipio"] or municipio
+        if municipio and (not a["municipio"] or (do_estado and "municipio_de_fora" in a)):
+            a["municipio"] = municipio
+            _marcar(a, "municipio_de_fora", uf and not do_estado)
         acumular = [a]
         if chave:
             e = escolas.get(chave)
