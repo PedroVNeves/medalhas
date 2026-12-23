@@ -448,6 +448,44 @@ class TestGrafiasDiferentes(unittest.TestCase):
         identidade.atribuir_alunos(ps)
         self.assertNotEqual(ps[0]["aluno_id"], ps[1]["aluno_id"])
 
+    def test_subida_de_nivel_da_obmep_lenta_demais_e_outra_pessoa(self):
+        def obmep(ano, nivel, municipio="Maceió", uf="AL"):
+            return em("Isabela Lima Moura", ano, f"EE {municipio}", municipio, uf, nivel=nivel)
+        for de, para, anos in (("1", "2", 5), ("2", "3", 6), ("1", "3", 8)):   # o normal, mais 2 anos de folga
+            self.assertTrue(identidade._cabe_numa_pessoa([obmep(2012, de), obmep(2012 + anos, para)]))
+            self.assertFalse(identidade._cabe_numa_pessoa([obmep(2012, de), obmep(2013 + anos, para)]))
+        # premiado quase todo ano, com o médio técnico: 7 anos do primeiro nível 2 ao último nível 3
+        self.assertTrue(identidade._cabe_numa_pessoa(
+            [obmep(ano, "2") for ano in (2014, 2015)] + [obmep(ano, "3") for ano in (2017, 2018, 2019, 2021)]))
+        # dois homônimos na mesma UF, e a carreira normal de quem mudou de cidade, que continua inteira
+        ps = [obmep(2014, "2"), obmep(2025, "3", "Penedo"), obmep(2026, "3", "Penedo")]
+        identidade.atribuir_alunos(ps)
+        self.assertNotEqual(ps[0]["aluno_id"], ps[1]["aluno_id"])
+        self.assertEqual(ps[1]["aluno_id"], ps[2]["aluno_id"])
+        ps = [obmep(2014, "1"), obmep(2017, "2", "Penedo"), obmep(2020, "3", "Penedo")]
+        identidade.atribuir_alunos(ps)
+        self.assertEqual(len({p["aluno_id"] for p in ps}), 1)
+
+    def test_mencao_que_so_cabe_depois_das_dos_anos_do_meio(self):
+        def obmep(ano, nivel, medalha):
+            return {**em("Everaldo Reinaldo Prado", ano, "EE Alfa", "Natal", "RN", nivel=nivel), "medalha": medalha}
+        ps = [obmep(2010, "1", "Menção Honrosa"), obmep(2011, "2", "Menção Honrosa"),
+              obmep(2014, "3", "Menção Honrosa"), obmep(2016, "3", "Menção Honrosa"), obmep(2018, "3", "Bronze")]
+        self.assertTrue(identidade.de_massa(ps[0]))
+        identidade.atribuir_alunos(ps)
+        self.assertEqual(len({p["aluno_id"] for p in ps}), 1)
+
+    def test_uniao_entre_estados_confere_o_nivel_da_obmep(self):
+        def donos(*premios):
+            ps = [em("Zoraide Quintanilha Bragança", ano, f"EE {uf}", f"Cidade {uf}", uf, nivel=nivel)
+                  for ano, nivel, uf in premios]
+            comuns = [em(f"Pessoa{i} Comum{i}", 2015, "EE", "Natal", "RN", nivel="1") for i in range(50)]
+            identidade.atribuir_alunos(ps + comuns)
+            return len({p["aluno_id"] for p in ps})
+        self.assertEqual(donos((2016, "1", "SP"), (2018, "2", "PR")), 1)   # mudou de estado
+        self.assertEqual(donos((2016, "2", "SP"), (2026, "1", "PR")), 2)   # o nível regride
+        self.assertEqual(donos((2014, "2", "SP"), (2026, "3", "PR")), 2)   # a subida demora 12 anos
+
     def test_agrupamento_recusa_cadeia_com_mesma_edicao(self):
         # Linz ~ Lins e Lins ~ Lina passam na regra, mas Linz e Lina são da mesma edição: não viram uma pessoa
         a = em("Joana Maria Prado Linz", 2018, "EE Alfa", "Maceió", nivel="1")

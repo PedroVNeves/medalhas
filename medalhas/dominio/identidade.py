@@ -34,6 +34,9 @@ MAX_ANOS_SEM_PREMIO = 8             # intervalo sem premiação que, numa carrei
 # cobre o ensino médio, que dura 4 anos nas escolas técnicas (IFs, Liberato, ETEs), e há quem recomece o médio ao
 # entrar numa delas: com 3 anos, 14 medalhistas de escola técnica seriam divididos (ver docs/identidade-regras.md)
 MAX_ANOS_MESMO_NIVEL = {"1": 3, "2": 3, "3": 5}
+# Subir de nível na OBMEP em mais anos que isto é outra pessoa. O normal vai até 3 anos do nível 1 ao 2 (do 6º ao 9º
+# ano), 4 do 2 ao 3 e 6 do 1 ao 3; os 2 a mais são para quem repetiu ou faz o ensino médio técnico
+MAX_ANOS_SUBIDA = {("1", "2"): 5, ("2", "3"): 6, ("1", "3"): 8}
 LIMITE_HOMONIMOS = 0.3              # nº esperado de pessoas com o nome, abaixo do qual o nome é "raro"
 LIMITE_HOMONIMOS_ALTO_NIVEL = 3.0   # mais tolerante quando há OBM/internacional em 2+ UFs
 MAIORIA_CLARA = (3, 2)             # a grafia da pessoa decide o nome: 3+ premiações e o dobro das outras
@@ -257,11 +260,25 @@ def _nivel_parado(registros: list[Premiacao]) -> bool:
     return any(max(a) - min(a) > MAX_ANOS_MESMO_NIVEL[nivel] for nivel, a in anos.items())
 
 
+def _nivel_demora(registros: list[Premiacao]) -> bool:
+    """O nível da OBMEP sobe em mais anos que MAX_ANOS_SUBIDA de uma premiação para a seguinte: é outra pessoa (o
+    nível 2 de 2014 em Guarulhos não é o nível 3 de 2026 em Poá). Só contam premiações seguidas: quem é premiado
+    quase todo ano e fez o médio técnico pode ter 7 anos entre o primeiro nível 2 e o último nível 3."""
+    niveis = sorted({(p["ano"], p["nivel"]) for p in registros if p["competicao"] == "OBMEP" and p.get("nivel")})
+    return any(depois - antes > MAX_ANOS_SUBIDA.get((de, para), MAX_ANOS_CARREIRA)
+               for (antes, de), (depois, para) in zip(niveis, niveis[1:]))
+
+
+def _niveis_possiveis(registros: list[Premiacao]) -> bool:
+    """Os níveis da OBMEP, na ordem dos anos, podem ser de uma pessoa só."""
+    return not (_nivel_regride(registros) or _nivel_parado(registros) or _nivel_demora(registros))
+
+
 def _cabe_numa_pessoa(registros: list[Premiacao]) -> bool:
     """As premiações podem ser de uma pessoa só: cabem numa carreira escolar, sem a mesma edição em dois lugares,
-    sem o nível da OBMEP regredir e sem o mesmo nível da OBMEP anos demais depois (_nivel_parado)."""
+    com os níveis da OBMEP numa ordem possível (_niveis_possiveis)."""
     anos = [p["ano"] for p in registros]
-    if max(anos) - min(anos) > MAX_ANOS_CARREIRA or _nivel_regride(registros) or _nivel_parado(registros):
+    if max(anos) - min(anos) > MAX_ANOS_CARREIRA or not _niveis_possiveis(registros):
         return False
     return not any(_mesma_edicao_em_lugares_diferentes(a, b) for i, a in enumerate(registros) for b in registros[:i])
 
@@ -369,16 +386,26 @@ def anexar_de_massa(massa: list[Premiacao], principais: list[Premiacao]) -> None
     for p in massa:
         grupos.setdefault((normalizar(p["nome"]), p.get("uf") or ""), []).append(p)
     for (nome, uf), registros in grupos.items():
-        sobra = []
-        for p in sorted(registros, key=lambda p: p["ano"]):
-            cabem = [i for i in por_nome_uf.get((nome, uf), ()) if _cabe_numa_pessoa(pessoas[i] + [p])]
-            if len(cabem) > 1:
-                cabem = [i for i in cabem if any(mesma_escola(p.get("escola"), q.get("escola")) for q in pessoas[i])]
-            if len(cabem) == 1:
-                p["aluno_id"] = cabem[0]
-                pessoas[cabem[0]].append(p)
-            else:
-                sobra.append(p)
+        # quem não coube é testado de novo enquanto entrar alguém: o nível 2 de 2011 só cabe entre o 1 de 2010 e o 3
+        # de 2018 depois que os níveis 3 dos anos do meio entram (_nivel_demora). Quem ficou na dúvida não volta
+        duvidas: list[Premiacao] = []
+        sobra = sorted(registros, key=lambda p: p["ano"])
+        entrou = True
+        while sobra and entrou:
+            entrou, testar, sobra = False, sobra, []
+            for p in testar:
+                cabem = [i for i in por_nome_uf.get((nome, uf), ()) if _cabe_numa_pessoa(pessoas[i] + [p])]
+                na_duvida = len(cabem) > 1
+                if na_duvida:
+                    cabem = [i for i in cabem
+                             if any(mesma_escola(p.get("escola"), q.get("escola")) for q in pessoas[i])]
+                if len(cabem) == 1:
+                    p["aluno_id"] = cabem[0]
+                    pessoas[cabem[0]].append(p)
+                    entrou = True
+                else:
+                    (duvidas if na_duvida else sobra).append(p)
+        sobra = sorted(sobra + duvidas, key=lambda p: p["ano"])
         for grupo in separar_homonimos(sobra) if sobra else []:
             ident = _novo_id(nome, uf, grupo, usados.setdefault(nome, set()))
             for p in grupo:
@@ -391,7 +418,8 @@ def _atribuir(premiacoes: list[Premiacao]) -> int:
     Por padrão, mesma pessoa = mesmo nome (sem acento) + mesma UF. Como alunos de ponta mudam de estado
     (vão estudar em Fortaleza, por exemplo), o mesmo nome em UFs diferentes é unido quando:
       - não há conflito: o nome premiado na mesma olimpíada e no mesmo ano em duas UFs são homônimos;
-      - as premiações cabem numa carreira escolar (≤ MAX_ANOS_CARREIRA anos);
+      - as premiações cabem numa carreira escolar (≤ MAX_ANOS_CARREIRA anos), com os níveis da OBMEP numa ordem
+        possível (_niveis_possiveis);
       - o nome é raro: o número esperado de pessoas com esse nome, estimado pela frequência de cada
         palavra entre todos os nomes, fica abaixo de LIMITE_HOMONIMOS.
     Premiações sem UF entram na pessoa quando ela é única (e, fora do alto nível, o nome é raro).
@@ -422,7 +450,8 @@ def _atribuir(premiacoes: list[Premiacao]) -> int:
             anos = [p["ano"] for p in registros]
             cabe_na_carreira = max(anos) - min(anos) <= MAX_ANOS_CARREIRA
             limite = LIMITE_HOMONIMOS_ALTO_NIVEL if sum(_alto_nivel(g) for g in grupos) >= 2 else LIMITE_HOMONIMOS
-            if not conflito and cabe_na_carreira and homonimos_esperados(nome) < limite:
+            possivel = not conflito and cabe_na_carreira and _niveis_possiveis(registros)
+            if possivel and homonimos_esperados(nome) < limite:
                 grupos = [[p for g in grupos for p in g]]
                 unidos += 1
                 reunido = True

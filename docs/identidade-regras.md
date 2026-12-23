@@ -62,7 +62,14 @@ Premiações com o mesmo nome no mesmo estado são divididas em pessoas diferent
   2 séries cada; mais de 5 anos no nível 3. O nível 3 tem folga maior porque o ensino médio técnico (IFs,
   Liberato, ETEs) dura 4 anos e há quem recomece o médio ao entrar numa dessas escolas. Na base sem menções, 20
   perfis têm o nível 3 a 4 anos de distância, quase todos de escola técnica ou militar e com carreira coerente
-  (nível 1, 2 e depois 3 seguidos); com o limite de 3 anos, 14 perfis assim seriam divididos.
+  (nível 1, 2 e depois 3 seguidos); com o limite de 3 anos, 14 perfis assim seriam divididos;
+- o **nível da OBMEP demora demais para subir** de uma premiação para a seguinte: mais de 5 anos do nível 1 ao 2, de 6
+  do 2 ao 3 ou de 8 do 1 ao 3. É o máximo normal (3, 4 e 6 anos) com 2 de folga, para quem repetiu ou fez o médio
+  técnico. Só contam premiações seguidas: medindo do primeiro prêmio num nível ao último no outro, alunos premiados
+  quase todo ano seriam divididos. Na base de 23/12/2026, com as menções, a trava dividiu 426 perfis; em 385 os pedaços
+  não têm escola nem cidade em comum, em 36 têm só a cidade e em 5, a escola.
+
+A união entre estados confere os mesmos níveis: um nível 2 em SP em 2016 e um nível 1 no PR em 2026 são duas pessoas.
 
 A divisão é por cidade, depois por escola, depois no tempo. O maior pedaço fica com `NOME|UF` e os outros
 ganham a cidade no id (`LUCAS ANTONIO SILVA|MG|DIVINOPOLIS`).
