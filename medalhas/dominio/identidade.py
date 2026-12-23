@@ -14,7 +14,8 @@ Ordem em que gerar_base as aplica:
    diferentes ("Almir Sergio R dos Santos Filho" e "Almir Sergio Ramos dos Santos Filho"), só com prova de
    contexto (mesma escola, ou mesma cidade a até 3 anos) e um agrupamento que recusa juntar grupos que não
    cabem numa pessoa; sem contexto, só o erro de uma letra com a grafia errada rara na base ("Sarah Feli
-   Stocler" e "Sarah Felix Stocler", em cidades diferentes de MG).
+   Stocler" e "Sarah Felix Stocler", em cidades diferentes de MG);
+5. reunir_perfis: as junções à mão (PERFIS_REUNIDOS), para o que nenhuma regra prova.
 
 As regras, em linguagem simples, estão em docs/identidade-regras.md.
 """
@@ -62,6 +63,16 @@ GRAFIAS_CORRIGIDAS: dict[tuple, str] = {
     ("ALMIR SERGIO R DO SANTOS FILHO", "AL"): "Almir Sérgio Ramos dos Santos Filho",
     ("ALMIR SERGIO RAMOS DOS S FILHO", "AL"): "Almir Sérgio Ramos dos Santos Filho",
     ("ALMIR SERGIO R DOS SANTOS FILHO", "AL"): "Almir Sérgio Ramos dos Santos Filho",
+}
+
+
+# Perfis da mesma pessoa que nenhuma regra une, reunidos à mão a pedido: id do perfil que some -> id do que fica (o
+# da premiação mais recente). Para uma grafia errada no mesmo estado, use GRAFIAS_CORRIGIDAS; aqui entra quem mudou
+# de estado e só tem menções da OBMEP num deles (elas nunca unem estados: ver de_massa).
+PERFIS_REUNIDOS: dict[str, str] = {
+    # OBMEP 2019 ("Kami Jo") e 2021, na mesma escola de Oriximiná; de 2022 a 2024, menções pelo IFAM, em Manaus
+    "ANA NELLY NAUKA SEIXAS KAMI JO|PA": "ANA NELLY NAUKA SEIXAS KAMIJO|AM",
+    "ANA NELLY NAUKA SEIXAS KAMIJO|PA": "ANA NELLY NAUKA SEIXAS KAMIJO|AM",
 }
 
 
@@ -928,3 +939,15 @@ def juntar_grafias(premiacoes: list[Premiacao]) -> dict[str, str]:
     finally:
         _encaixe.cache_clear()   # os caches não ficam ocupando memória durante a gravação da base
         _palavras_da_escola.cache_clear()
+
+
+def reunir_perfis(premiacoes: list[Premiacao]) -> dict[str, str]:
+    """Junta os perfis de PERFIS_REUNIDOS. Roda por último, com os ids já definidos, e altera o aluno_id das
+    premiações do perfil que some, guardando o antigo em aluno_id_absorvido (para o endereço antigo levar ao novo).
+    Devolve {id que sumiu: id que ficou}; se um dos dois perfis não existe na base, a junção não é feita."""
+    existentes = {p["aluno_id"] for p in premiacoes}
+    reunidos = {some: fica for some, fica in PERFIS_REUNIDOS.items() if some in existentes and fica in existentes}
+    for p in premiacoes:
+        if p["aluno_id"] in reunidos:
+            p["aluno_id_absorvido"], p["aluno_id"] = p["aluno_id"], reunidos[p["aluno_id"]]
+    return reunidos

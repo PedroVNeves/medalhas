@@ -1,5 +1,6 @@
 """Regras de negócio: pontuação, escolas, identidade de alunos, ranking e gamificação."""
 import unittest
+from unittest import mock
 
 from medalhas.dominio import (
     enderecos,
@@ -238,6 +239,28 @@ class TestIdentidade(unittest.TestCase):
         self.assertEqual(identidade.corrigir_grafias(ps), 1)
         self.assertEqual([p["nome"] for p in ps],
                          ["João Vitor Tomaz Alves Ferreira", "João Ferreira", "João Ferreira"])
+
+    def test_perfis_reunidos_a_mao(self):
+        # nomes fictícios: medalha num estado e só menções no outro, que as regras deixam separadas
+        def base():
+            return [premiacao("Zuleica Quirina Tupiara", "PA", ano=2021, nivel="2"),
+                    premiacao("Zuleica Quirina Tupiara", "AM", ano=2023, medalha="Menção Honrosa", nivel="3"),
+                    premiacao("Zuleica Quirina Tupiara", "SP", ano=2023, medalha="Menção Honrosa", nivel="1"),
+                    premiacao("Outra Pessoa Qualquer", "PA", ano=2021)]
+        pa, am = "ZULEICA QUIRINA TUPIARA|PA", "ZULEICA QUIRINA TUPIARA|AM"
+        ps = base()
+        identidade.atribuir_alunos(ps)
+        separados = [p["aluno_id"] for p in ps]
+        self.assertEqual(len(set(separados)), 4)
+        with mock.patch.object(identidade, "PERFIS_REUNIDOS", {pa: am, "NAO EXISTE|PA": am, separados[3]: "SUMIU|AM"}):
+            self.assertEqual(identidade.reunir_perfis(ps), {pa: am})
+        self.assertEqual([p["aluno_id"] for p in ps], [am, am, *separados[2:]])   # a homônima de SP fica separada
+        self.assertEqual(ps[0]["aluno_id_absorvido"], pa)   # para o endereço antigo
+        self.assertEqual(ps[0]["uf"], "PA")                 # a premiação continua com o estado da lista
+
+    def test_perfis_reunidos_nao_formam_corrente(self):
+        # quem fica não pode sumir em outra junção: a premiação pararia num perfil que não existe
+        self.assertFalse(set(identidade.PERFIS_REUNIDOS) & set(identidade.PERFIS_REUNIDOS.values()))
 
 
 def em(nome, ano, escola, municipio, uf="AL", competicao="OBMEP", medalha="Bronze", nivel="3") -> dict:

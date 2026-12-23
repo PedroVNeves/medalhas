@@ -100,6 +100,8 @@ def gerar_base(coletores: Iterable[Coletor], repositorio: RepositorioPremiacoes,
     absorvidos = identidade.juntar_grafias(premiacoes)
     log(f"Identidades: {len(absorvidos)} perfis com outra grafia do nome juntados ao da mesma pessoa "
         f"({len(set(absorvidos.values()))} perfis os receberam)")
+    reunidos = identidade.reunir_perfis(premiacoes)
+    log(f"Identidades: {len(reunidos)} perfis reunidos à mão")
     meninas = sexo.marcar_meninas(premiacoes)
     log(f"Meninas: {meninas} alunas premiadas em olimpíadas ou etapas só para meninas")
 

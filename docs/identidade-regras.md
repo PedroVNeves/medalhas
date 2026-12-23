@@ -34,6 +34,10 @@ comum, a correção vale só para uma olimpíada e um ano ("João Ferreira" na I
 
 O endereço do perfil com a grafia errada continua valendo e redireciona (301) para o perfil certo.
 
+Quando os perfis são da mesma pessoa mas estão em estados diferentes, e num deles só há menções da OBMEP (que nunca
+unem estados), a junção entra em `PERFIS_REUNIDOS`, no mesmo arquivo: o id do perfil que some e o do que fica. Ela é
+aplicada por último; cada premiação mantém a escola, a cidade e o estado da lista oficial.
+
 **Como pedir uma correção:** escreva para o contato do site (no README, em "Como contribuir") ou abra uma
 *issue* com o link dos perfis. Para quem mantém o site: acrescente a grafia errada em `GRAFIAS_CORRIGIDAS`, com o
 nome certo e um comentário (olimpíada, ano, escola, quem confirmou), rode os testes e gere a base. Isso serve
