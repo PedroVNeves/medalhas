@@ -8,7 +8,7 @@ import re
 
 from ...dominio.premiacao import BRONZE, MENCAO, OURO, PRATA, UFS, Premiacao
 from .html import texto
-from .http import baixar
+from .http import RespostaInesperada, baixar
 
 INDICE = "https://www.obmep.org.br/premiados.htm"
 BASE = "http://premiacao.obmep.org.br"
@@ -48,14 +48,20 @@ def ano_da_pasta(pasta: str) -> int | None:
 
 
 def ler_relatorio(pagina: str) -> tuple[int | None, list[dict]]:
-    """(ano, linhas) de uma página verRelatorioPremiados*.htm. O nível vem do cabeçalho de cada bloco."""
+    """(ano, linhas) de uma página verRelatorioPremiados*.htm.
+
+    Até a 20ª edição o nível é um cabeçalho dentro da tabela de cada bloco e toda célula é <td>. Na 21ª (2026) ele
+    é um título (<h2>) antes da tabela, e o nome é a única célula <th> da linha."""
     pagina = re.sub(r"<!--.*?-->|<script\b.*?</script>|<style\b.*?</style>", " ", pagina, flags=re.S | re.I)
     titulo = texto(" ".join(re.findall(r"<h1[^>]*>(.*?)</h1>", pagina, re.S | re.I)))
     m = re.search(r"OBMEP\s+(\d{4})", titulo)
     ano = int(m.group(1)) if m else None
 
     linhas, nivel, colunas = [], None, None
-    for trecho in re.split(r"<tr\b", pagina, flags=re.I)[1:]:
+    partes = re.split(r"<tr\b", pagina, flags=re.I)
+    for antes, trecho in zip(partes, partes[1:]):
+        titulos = re.findall(r"<h2\b[^>]*>\s*N[íi]vel\s+(\w+)\s*</h2>", antes, re.I)
+        nivel = titulos[-1] if titulos else nivel
         trecho = re.split(r"</tr>|</table>|</tbody>", trecho, flags=re.I)[0]
         if "<td" not in trecho.lower():   # linha de cabeçalho: "Nível 1" ou os nomes das colunas
             cabecalhos = [texto(c) for c in re.split(r"<th\b[^>]*>", trecho, flags=re.I)[1:]]
@@ -67,8 +73,8 @@ def ler_relatorio(pagina: str) -> tuple[int | None, list[dict]]:
             continue
         if not colunas:
             continue
-        celulas = [texto(re.split(r"</td>", c, flags=re.I)[0])
-                   for c in re.split(r"<td\b[^>]*>", trecho, flags=re.I)[1:]]
+        celulas = [texto(re.split(r"</t[dh]>", c, flags=re.I)[0])
+                   for c in re.split(r"<t[dh]\b[^>]*>", trecho, flags=re.I)[1:]]
         registro = {col: celulas[i] for i, col in enumerate(colunas) if col and i < len(celulas)}
         if registro.get("nome"):
             registro["nivel"] = nivel
@@ -83,6 +89,9 @@ def _premiacoes(url: str, pasta: str, rede: str, medalha: str) -> tuple[int | No
         return None, []
     ano, linhas = ler_relatorio(pagina)
     ano = ano or ano_da_pasta(pasta)
+    estranhas = sum((r.get("uf") or "").upper() not in UFS or not r["nivel"] for r in linhas)
+    if estranhas > len(linhas) / 2:   # colunas trocadas gravariam a escola como se fosse o nome do aluno
+        raise RespostaInesperada(f"{url}: {estranhas} de {len(linhas)} linhas sem estado ou nível: o formato mudou?")
     premiacoes: list[Premiacao] = []
     for r in linhas:
         tipo = (r.get("tipo") or "").strip().upper()

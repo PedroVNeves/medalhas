@@ -10,6 +10,7 @@ INDICE = "https://www.obm.org.br/quem-somos/premiados-da-obm/"
 COLUNAS = {
     "nome": "nome", "prêmio": "premio", "premio": "premio", "pontos": "pontos", "total": "pontos",
     "cidade – estado": "cidade", "cidade - estado": "cidade", "cidade": "cidade", "escola": "escola",
+    "estado": "estado",   # coluna própria desde 2026; antes vinha junto da cidade
 }
 
 # Rótulos de nível que aparecem no texto antes de cada tabela
@@ -104,6 +105,7 @@ def coletar(log=print) -> list[Premiacao]:
         for r in linhas:
             premio = r.get("premio") or ""
             municipio, uf = separar_cidade(r.get("cidade"))
+            uf = (r.get("estado") or "").strip().upper() or uf
             premiacoes.append({
                 "competicao": "OBM", "ano": ano, "nivel": r.get("nivel"), "nome": r["nome"],
                 "escola": r.get("escola") or None, "rede": None, "esfera": None,

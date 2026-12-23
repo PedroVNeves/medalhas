@@ -48,6 +48,19 @@ class TestColetores(unittest.TestCase):
             self.assertEqual(obm.paginas_dos_anos(), ["https://www.obm.org.br/premiados-obm-2026/"])
         self.assertTrue(baixar.call_args.kwargs["renovar"])
 
+    def test_obm_com_o_estado_numa_coluna_propria(self):
+        # até 2025 "Fortaleza – CE" vinha numa coluna só; em 2026 são duas
+        def premiacoes(cabecalho, cidade):
+            pagina = (f'<title>Premiados – OBM – 2026</title><div class="post-body"><p>Nível 1</p><table><tr><th>Nome'
+                      f'</th>{cabecalho}<th>Pontos</th><th>Prêmio</th></tr><tr><td>Ana Lima</td>{cidade}'
+                      '<td>90</td><td>Ouro</td></tr></table></main>')
+            with mock.patch.object(obm, "paginas_dos_anos", return_value=["https://x/premiados-obm-2026/"]), \
+                    mock.patch.object(obm, "baixar", return_value=pagina):
+                return [(x["nome"], x["municipio"], x["uf"], x["medalha"]) for x in obm.coletar(log=lambda _: None)]
+        esperado = [("Ana Lima", "Fortaleza", "CE", "Ouro")]
+        self.assertEqual(premiacoes("<th>Cidade</th><th>Estado</th>", "<td>Fortaleza</td><td>CE</td>"), esperado)
+        self.assertEqual(premiacoes("<th>Cidade – Estado</th>", "<td>Fortaleza – CE</td>"), esperado)
+
     def test_relatorio_da_obmep(self):
         pagina = """<h1>OBMEP 2019</h1><table>
             <tr><th>Nível 1</th></tr>
@@ -55,6 +68,29 @@ class TestColetores(unittest.TestCase):
             <tr><td>ANA&nbsp;LIMA</td><td>EE X</td><td>Natal</td><td>RN</td></tr></table>"""
         esperado = {"nome": "ANA LIMA", "escola": "EE X", "municipio": "Natal", "uf": "RN", "nivel": "1"}
         self.assertEqual(obmep.ler_relatorio(pagina), (2019, [esperado]))
+
+    def test_relatorio_da_obmep_no_formato_de_2026(self):
+        # o nível é um título antes da tabela e o nome é uma célula <th>, sem </td> nas outras
+        def bloco(nivel, nome, uf):
+            titulos = "".join(f'<th scope="col">{c}</th>' for c in ("Posição", "Nome", "Escola", "Tipo", "Município",
+                                                                    "UF", "Medalha"))
+            return f"""<section><h2 id="t{nivel}">Nível {nivel}</h2><div class="tabela"><table class="m023c0c">
+                <thead><tr>{titulos}</tr></thead><tbody>
+                <tr><td>1<th scope="row">{nome}<td>EE X<td>E<td>NATAL<td>{uf}<td><i class="med Ouro">Ouro</i></td>
+                </tbody></table></div></section>"""
+        pagina = ('<h1>Alunos Premiados <span>21ª OBMEP 2026</span></h1><nav><a href="#n1">Nível 1</a>'
+                  '<a href="#n2">Nível 2</a></nav>' + bloco(1, "ANA LIMA", "RN") + bloco(2, "BIA COSTA", "PB"))
+        ano, linhas = obmep.ler_relatorio(pagina)
+        self.assertEqual(ano, 2026)
+        self.assertEqual([(x["nome"], x["escola"], x["tipo"], x["municipio"], x["uf"], x["medalha"], x["nivel"])
+                          for x in linhas], [("ANA LIMA", "EE X", "E", "NATAL", "RN", "Ouro", "1"),
+                                             ("BIA COSTA", "EE X", "E", "NATAL", "PB", "Ouro", "2")])
+
+    def test_lista_da_obmep_com_colunas_trocadas_e_recusada(self):
+        from medalhas.adaptadores.coletores.http import RespostaInesperada
+        trocada = self.lista_da_obmep(("1", "ANA LIMA")).replace("<td>PB</td>", "").replace("<td>1</td>", "<td>")
+        with self.assertRaises(RespostaInesperada):
+            self.coletar_obmep({"verRelatorioPremiadosOuro.do.htm": trocada})
 
     def coletar_obmep(self, paginas: dict[str, str], **kw) -> tuple[list[dict], list[str]]:
         """(premiações, endereços pedidos) de uma edição falsa, a '20obmep': `paginas` são as listas que existem
