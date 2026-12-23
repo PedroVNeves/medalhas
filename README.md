@@ -10,8 +10,8 @@ tabelas, cada um num formato, muitos difíceis de achar. O Medalhas coleta essas
 quando duas premiações são da mesma pessoa ou da mesma escola, e deixa tudo pesquisável. Cada premiação
 mantém o link da página oficial de onde veio, para conferência.
 
-Hoje são **23 olimpíadas**, de **1979 a 2026**: cerca de **949 mil premiações** (821 mil menções honrosas,
-quase todas da OBMEP) de **663 mil alunos**, **59 mil escolas** e **5.600 cidades**.
+Hoje são **23 olimpíadas**, de **1979 a 2026**: cerca de **1 milhão de premiações** (873 mil menções honrosas,
+quase todas da OBMEP) de **699 mil alunos**, **60 mil escolas** e **5.600 cidades**.
 
 > Projeto pessoal e independente, feito por **Pedro Neves**. Não tem vínculo com as olimpíadas, a SBM, o
 > IMPA nem qualquer órgão público. Correções, remoção de dados e contato:
@@ -64,10 +64,10 @@ python build_db.py   # baixa as listas oficiais e gera data/medalhas.db (alguns 
 python server.py     # abre o site em http://localhost:8000
 ```
 
-- As menções honrosas da OBMEP (cerca de 810 mil) entram na base: a geração leva uns 5 minutos e até 3,5 GB
+- As menções honrosas da OBMEP (cerca de 860 mil) entram na base: a geração leva uns 7 minutos e até 3,5 GB
   de memória. `python build_db.py --sem-mencoes-obmep` gera uma base bem menor para testes locais (não publique
   assim: a base publicada tem as menções). A OBMEP publica as menções por estado, fora da lista nacional de
-  premiados; na rede pública de 2018 e na edição de 2025, cada estado tem uma lista por nível em vez de uma só.
+  premiados; na rede pública de 2018 e desde a edição de 2025, cada estado tem uma lista por nível em vez de uma só.
 - `python build_db.py --refresh` apaga o cache e baixa tudo de novo (use quando sair um ano novo). Sem
   `--refresh`, as páginas já baixadas ficam em `cache/` e a base é regerada em segundos.
 - Se alguma fonte falhar (ou vier vazia), a base **não** é gravada e a anterior continua valendo: uma base
@@ -84,12 +84,12 @@ ar não derruba a geração da base: ela é avisada no fim e as outras entram.
 
 | Olimpíada | Anos | Origem | O que a lista informa |
 |---|---|---|---|
-| **OBMEP** | 2005–2025 (sem 2020) | `premiacao.obmep.org.br` | nome, escola, município, UF, nível, medalha, rede e esfera; escolas privadas desde 2017 |
-| **OBM** | 1979–2025 | `www.obm.org.br/premiados-obm-<ano>/` | nome, cidade/UF, nível, nota, prêmio (inclui menção honrosa e os prêmios antigos, como "1º Prêmio") |
-| **OBI** | 2005–2025 | `olimpiada.ic.unicamp.br/passadas/OBI<ano>/qmerito/…` | nome, escola, cidade, UF, modalidade/nível, medalha, honra ao mérito |
+| **OBMEP** | 2005–2026 (sem 2020) | `premiacao.obmep.org.br` | nome, escola, município, UF, nível, medalha, rede e esfera; escolas privadas desde 2017 |
+| **OBM** | 1979–2026 | `www.obm.org.br/premiados-obm-<ano>/` | nome, cidade/UF, nível, nota, prêmio (inclui menção honrosa e os prêmios antigos, como "1º Prêmio") |
+| **OBI** | 2005–2026 | `olimpiada.ic.unicamp.br/passadas/OBI<ano>/qmerito/…` | nome, escola, cidade, UF, modalidade/nível, medalha, honra ao mérito |
 | **OBQ** | 2025–2026 | `obquimica.org/noticias/resultado[-final]-obq-<ano>` → PDF por modalidade | estado, nome, série, escola, nota e faixa (ouro… menção) |
 | **OMIF** | 2018, 2020–2026 | `omif.com.br/imprensa/<ano>` → PDFs | nome, instituição (instituto + campus) e medalha |
-| **Itabirana (OITM)** | 2018–2025 (sem 2023) | `olimpiadaitabirana.com.br/noticias/premiados<ano>/` → PDFs | nome, nível, escola, faixa e a etapa "Elas em Destaque"; cidade só em 2018–2019 |
+| **Itabirana (OITM)** | 2018–2026 (sem 2023) | `olimpiadaitabirana.com.br/noticias/premiados<ano>/` → PDFs | nome, nível, escola, faixa e a etapa "Elas em Destaque"; cidade só em 2018–2019 |
 | **IMO** | 1981–2026 | `imo-official.org/results/team/year/<ano>/country/BRA/` | nome, nota, medalha, menção honrosa |
 | **Internacionais pela OBM** | vários | `www.obm.org.br/resultados-…/` | nome, cidade/UF e prêmio: Ibero (OIM), Cone Sul, EGMO, APMO, IMC, PAGMO, OMCPLP, IGO, IMSC, OIMU, CIIM, Olimpíada de Maio, OMOP e Concurso Galois-Noether |
 | **EGOI** (meninas, informática) | 2021–2026 | `stats.egoi.org/countries/BRA/results/` | nome, nota e medalha (lida pela cor da linha) |
@@ -193,7 +193,7 @@ Nem toda lista traz escola, cidade e estado:
 | Escola, cidade e estado | OBMEP, OBI, Itabirana 2018–2019 | chave completa e página de escola normal |
 | Sem escola | OBM, IMO e internacionais | a premiação não conta para nenhuma escola (conta para o aluno, a cidade e o estado, quando há) |
 | Escola e estado, sem cidade | OBQ, OMIF, parte da IMC | o site procura a cidade (abaixo); se não achar, a escola fica com estado e sem cidade |
-| Escola sem estado | Itabirana 2020–2025 | não cria página de escola: o mesmo nome em estados diferentes é outra escola. O nome continua na premiação e na busca, sem link. Se o aluno for identificado, a premiação herda o estado dele |
+| Escola sem estado | Itabirana 2020–2026 | não cria página de escola: o mesmo nome em estados diferentes é outra escola. O nome continua na premiação e na busca, sem link. Se o aluno for identificado, a premiação herda o estado dele |
 
 Para achar a cidade de uma escola que veio sem ela:
 1. se o mesmo nome de escola aparece numa **única cidade daquele estado** nas outras listas, usa essa cidade
