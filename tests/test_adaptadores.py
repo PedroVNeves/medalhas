@@ -23,6 +23,31 @@ class TestColetores(unittest.TestCase):
         self.assertEqual(obmep.ano_da_pasta("15aobmep"), 2019)
         self.assertEqual(obmep.ano_da_pasta("16aobmep"), 2021)   # não houve OBMEP em 2020
 
+    def test_edicao_da_obmep_no_ar_antes_de_entrar_no_indice(self):
+        def pastas(no_indice, no_ar):
+            pedidos = []
+
+            def baixar(url, esperado=None, renovar=False):
+                pedidos.append(url)
+                if url == obmep.INDICE:
+                    self.assertTrue(renovar)   # a cópia guardada esconderia as edições novas
+                    return "".join(f'<a href="http://premiacao.obmep.org.br/{x}/mapa.htm">' for x in no_indice)
+                return "<h1>Premiados</h1>" if url.split("/")[3] in no_ar else None
+            with mock.patch.object(obmep, "baixar", baixar):
+                return obmep.pastas_das_edicoes(), pedidos
+        antigas = ["2018", "16aobmep", "20obmep"]
+        self.assertEqual(pastas(antigas, {"21obmep"})[0], [*antigas, "21obmep"])
+        self.assertEqual(pastas(antigas, set())[0], antigas)                # ainda não saiu
+        achadas, pedidos = pastas([*antigas, "21obmep"], {"21obmep"})       # já no índice: não entra em dobro
+        self.assertEqual(achadas, [*antigas, "21obmep"])
+        self.assertEqual(pedidos[1:], ["http://premiacao.obmep.org.br/22obmep/mapa.htm"])
+        self.assertEqual(obmep.ano_da_pasta("21obmep"), 2026)
+
+    def test_indice_da_obm_e_sempre_renovado(self):
+        with mock.patch.object(obm, "baixar", return_value="https://www.obm.org.br/premiados-obm-2026/") as baixar:
+            self.assertEqual(obm.paginas_dos_anos(), ["https://www.obm.org.br/premiados-obm-2026/"])
+        self.assertTrue(baixar.call_args.kwargs["renovar"])
+
     def test_relatorio_da_obmep(self):
         pagina = """<h1>OBMEP 2019</h1><table>
             <tr><th>Nível 1</th></tr>
@@ -348,6 +373,17 @@ class TestDownload(unittest.TestCase):
             boa = b'<a href="premiados-2024">2024</a>'
             self.assertIn("premiados-2024", self.baixar_com([boa], pasta, esperado="premiados-"))
             self.assertIn("premiados-2024", self.baixar_com([], pasta, esperado="premiados-"))   # veio do cache
+
+    def test_renovar_troca_a_copia_guardada_so_por_uma_boa(self):
+        from medalhas.adaptadores.coletores.http import RespostaInesperada
+        with tempfile.TemporaryDirectory() as pasta:
+            self.baixar_com([b"premiados-2025"], pasta, esperado="premiados-")
+            with self.assertRaises(RespostaInesperada):
+                self.baixar_com([b"Em manutencao"], pasta, esperado="premiados-", renovar=True)
+            self.assertEqual(self.baixar_com([], pasta, esperado="premiados-"), "premiados-2025")   # a boa ficou
+            nova = self.baixar_com([b"premiados-2026"], pasta, esperado="premiados-", renovar=True)
+            self.assertEqual(nova, "premiados-2026")
+            self.assertEqual(self.baixar_com([], pasta, esperado="premiados-"), "premiados-2026")
 
     def test_cache_antigo_de_pagina_ruim_e_baixado_de_novo(self):
         with tempfile.TemporaryDirectory() as pasta:

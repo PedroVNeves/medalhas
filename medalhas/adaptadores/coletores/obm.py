@@ -25,7 +25,7 @@ _NIVEIS = [
 
 def paginas_dos_anos() -> list[str]:
     """Endereços das páginas premiados-obm-AAAA linkadas no índice da OBM, sem repetição."""
-    pagina = baixar(INDICE, esperado="premiados-obm-") or ""
+    pagina = baixar(INDICE, esperado="premiados-obm-", renovar=True) or ""   # todo ano ganha uma edição
     return sorted(set(re.findall(r"https://www\.obm\.org\.br/premiados-obm-\d{4}/", pagina)))
 
 

@@ -21,9 +21,19 @@ COLUNAS = {"nome": "nome", "escola": "escola", "tipo": "tipo", "municipio": "mun
 
 
 def pastas_das_edicoes() -> list[str]:
-    """Pasta de cada edição, na ordem em que aparecem na página de premiados ('2014', '16aobmep'…)."""
-    pagina = baixar(INDICE, esperado="premiacao.obmep.org.br") or ""
-    return list(dict.fromkeys(re.findall(r"premiacao\.obmep\.org\.br/([^/\"]+)/mapa", pagina)))
+    """Pasta de cada edição, na ordem em que aparecem na página de premiados ('2014', '16aobmep'…), mais as que já
+    estão no ar sem link: a 21ª (2026) saiu dias antes de entrar nessa página, então as edições seguintes à última
+    são procuradas pelo endereço, até a primeira que não existe."""
+    pagina = baixar(INDICE, esperado="premiacao.obmep.org.br", renovar=True) or ""
+    pastas = list(dict.fromkeys(re.findall(r"premiacao\.obmep\.org\.br/([^/\"]+)/mapa", pagina)))
+    numeros = [int(m.group(1)) for pasta in pastas if (m := re.fullmatch(r"(\d+)a?obmep", pasta))]
+    proxima = max(numeros, default=None)
+    while proxima is not None:
+        proxima += 1
+        if not baixar(f"{BASE}/{proxima}obmep/mapa.htm"):
+            break
+        pastas.append(f"{proxima}obmep")
+    return pastas
 
 
 def ano_da_pasta(pasta: str) -> int | None:
