@@ -583,6 +583,22 @@ class TestPerfisQueSumiram(unittest.TestCase):
         self.assertEqual(antiga, ("TEODORA VILAR BRAGANCA|CE", "teodora-vilar-braganca-ce"))
         self.assertIsNone(ambigua)
 
+    def test_grafias_juntas_na_base_anterior_continuam_juntas(self):
+        def premio(nome, ano, nivel, escola="EE Laerte"):
+            return p(nome, "SP", "OBMEP", ano, "Prata", nivel, escola=escola, municipio="São Paulo")
+        base = [premio("MIGUEL TUPIARA HEMMEL SANTO SILVA", 2025, "2"),
+                premio("MIGUEL TUPIARA HEMMEL S SILVA", 2023, "1"),
+                *(p(f"FULANO{i} BELTRANO{i}", "RR", "OBMEP", 2020, "Ouro") for i in range(50))]
+        nova = premio("MIGUEL SALOMAO", 2026, "3", "EE Outra")   # encaixa no "S" da grafia abreviada
+        with tempfile.TemporaryDirectory() as pasta:
+            repositorio = RepositorioSqlite(Path(pasta) / "medalhas.db")
+            self.assertEqual(repositorio.grafias_juntas(), {})
+            for premiacoes in (base, [*base, nova], [*base, nova]):   # a terceira só vê a base que já herdou
+                gerar_base([ColetorFalso("OBMEP", [dict(x) for x in premiacoes])], repositorio, log=lambda _: None)
+                juntas = repositorio.grafias_juntas()
+                self.assertEqual(set(juntas.values()), {"MIGUEL TUPIARA HEMMEL SANTO SILVA|SP"})
+                self.assertEqual({chave[1] for chave in juntas}, {2023, 2025})
+
     def test_nome_abreviado_que_e_completado(self):
         # a Itabirana traz o nome sem o último sobrenome; ele aparece inteiro quando a pessoa é premiada na OBM
         def base(*novas):

@@ -19,7 +19,7 @@ Ordem em que gerar_base as aplica:
 
 As regras, em linguagem simples, estão em docs/identidade-regras.md.
 """
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -77,6 +77,11 @@ PERFIS_REUNIDOS: dict[str, str] = {
     "ANA NELLY NAUKA SEIXAS KAMI JO|PA": "ANA NELLY NAUKA SEIXAS KAMIJO|AM",
     "ANA NELLY NAUKA SEIXAS KAMIJO|PA": "ANA NELLY NAUKA SEIXAS KAMIJO|AM",
 }
+
+
+# Pares de perfis (os ids antes de juntar_grafias) que nunca se juntam, por mais que o nome e a escola encaixem: uma
+# junção errada que já foi publicada seria mantida para sempre (_pares_ja_juntos). Um comentário por par, com a origem
+PERFIS_SEPARADOS: frozenset[frozenset[str]] = frozenset()
 
 
 def corrigir_grafias(premiacoes: list[Premiacao]) -> int:
@@ -857,9 +862,44 @@ class _OutrasLeituras:
         return False
 
 
+def chave_da_premiacao(p: Premiacao) -> tuple:
+    """O que identifica uma premiação entre duas gerações da base (o id e o aluno podem mudar; isto não)."""
+    return (p["competicao"], p["ano"], p.get("nivel"), p["medalha"], p.get("uf"), normalizar(p.get("municipio")),
+            normalizar(p["nome"]))
+
+
+def _pares_ja_juntos(perfis: list[_Perfil], juntas: Mapping[tuple, str]) -> list[tuple[_Perfil, _Perfil, bool]]:
+    """Arestas (ver _agrupar) entre as grafias que a base anterior já tinha num perfil só, com as que têm prova de
+    contexto primeiro.
+
+    Os limites de _par_aceito, _OutrasLeituras e _pares_de_uma_letra dependem da base inteira: uma edição nova faz um
+    nome deixar de ser raro, ou traz um homônimo parecido na cidade, e separaria quem já estava junto sem nenhuma
+    prova nova contra. O que prova que são duas pessoas (edição em comum, níveis, carreira, homônimos) continua valendo:
+    _agrupar confere. As junções à mão ficam de fora: quem manda nelas é só PERFIS_REUNIDOS."""
+    a_mao = set(PERFIS_REUNIDOS.values())
+    nomes = {chave[-1] for chave in juntas}
+    do_antigo: dict[str, list[_Perfil]] = {}
+    for perfil in perfis:
+        if perfil.nome in nomes:
+            for antigo in {juntas.get(chave_da_premiacao(p)) for p in perfil.registros} - {None} - a_mao:
+                do_antigo.setdefault(antigo, []).append(perfil)
+    arestas = {}
+    for membros in do_antigo.values():
+        for i, x in enumerate(membros):
+            for y in membros[:i]:
+                if x.nome != y.nome:
+                    a, b = sorted((x, y), key=lambda p: p.ident)
+                    sem_contexto = not _mesma_escola_par(a, b) and not _mesma_cidade_perto(a, b)
+                    arestas[a.ident, b.ident] = (a, b, sem_contexto)
+    return [arestas[par] for par in sorted(arestas, key=lambda par: (arestas[par][2], par))]
+
+
 def _podem_juntar(a: list[_Perfil], b: list[_Perfil]) -> bool:
     """Dois grupos podem virar uma pessoa: nenhum homônimo que as regras de nome exato separaram (o mesmo nome
-    em perfis diferentes), nenhuma edição em comum e todas as premiações cabendo numa pessoa."""
+    em perfis diferentes), nenhum par de PERFIS_SEPARADOS, nenhuma edição em comum e todas as premiações cabendo
+    numa pessoa."""
+    if PERFIS_SEPARADOS and any(frozenset((x.ident, y.ident)) in PERFIS_SEPARADOS for x in a for y in b):
+        return False
     nomes = {p.nome for p in a}
     if any(p.nome in nomes for p in b) or any(_edicao_em_comum(x, y) for x in a for y in b):
         return False
@@ -914,7 +954,7 @@ def _quem_fica(grupo: list[_Perfil], frequencia: dict[str, int]) -> _Perfil:
                                          -max(r["ano"] for r in p.registros), p.ident))
 
 
-def juntar_grafias(premiacoes: list[Premiacao]) -> dict[str, str]:
+def juntar_grafias(premiacoes: list[Premiacao], juntas: Mapping[tuple, str] | None = None) -> dict[str, str]:
     """Junta perfis da mesma pessoa com o nome escrito de jeitos diferentes. Roda depois de atribuir_alunos (e da
     cidade das escolas: a cidade é prova de contexto) e altera o aluno_id das premiações dos perfis absorvidos,
     guardando o id antigo em aluno_id_absorvido. Devolve {id absorvido: id do perfil que ficou}.
@@ -929,6 +969,8 @@ def juntar_grafias(premiacoes: list[Premiacao]) -> dict[str, str]:
       - a abreviação não tem outra leitura entre os nomes da mesma cidade (_OutrasLeituras).
     Sem prova de contexto, só o erro de uma letra numa palavra (que não a 1ª) com a grafia errada rara na base, o
     nome pouco comum e os níveis da OBMEP acompanhando os anos (_pares_de_uma_letra); esses pares entram depois.
+    As grafias que já estavam juntas na base anterior (juntas: ver portas.RepositorioPremiacoes.grafias_juntas)
+    entram antes de todas e só se separam com prova de que são duas pessoas (_pares_ja_juntos).
     Os pares aceitos são agrupados com restrições (_agrupar): mais de dois perfis só se juntam se todos cabem
     numa pessoa. O perfil de nome mais completo fica com o id (_quem_fica); os endereços dos outros continuam
     valendo e levam a ele.
@@ -953,7 +995,8 @@ def juntar_grafias(premiacoes: list[Premiacao]) -> dict[str, str]:
                 candidatos.append((ordem, x, y))
         candidatos.sort(key=lambda c: c[0])
         leituras = _OutrasLeituras(perfis, [(x, y) for _, x, y in candidatos])
-        arestas = [(x, y, False) for _, x, y in candidatos if not leituras.tem(x, y)]
+        arestas = _pares_ja_juntos(perfis, juntas) if juntas else []
+        arestas += [(x, y, False) for _, x, y in candidatos if not leituras.tem(x, y)]
         del leituras
         # depois das que têm prova de contexto: o erro de uma letra com a grafia rara, sem contexto
         arestas += [(x, y, True) for x, y in _pares_de_uma_letra(perfis, frequencia, raridade)]

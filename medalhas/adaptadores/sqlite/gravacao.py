@@ -51,6 +51,27 @@ class RepositorioSqlite:
         finally:
             con.close()
 
+    def grafias_juntas(self) -> dict[tuple, str]:
+        """Vazio se o arquivo não existe ou não é uma base legível, como em premiacoes_por_olimpiada."""
+        if not self.caminho.exists():
+            return {}
+        con = sqlite3.connect(f"file:{self.caminho}?mode=ro", uri=True)
+        try:
+            ids = dict(con.execute("""SELECT n, id FROM alunos WHERE n IN (
+                SELECT aluno_n FROM premiacoes GROUP BY aluno_n HAVING COUNT(DISTINCT nome_busca) > 1)"""))
+            # na ordem de identidade.chave_da_premiacao
+            consulta = """SELECT aluno_n, competicao, ano, nivel, medalha, uf, municipio_busca, nome_busca
+                          FROM premiacoes"""
+            juntas = {chave: ids[n] for n, *resto in con.execute(consulta) if n in ids for chave in (tuple(resto),)}
+            # homônimos premiados na mesma edição, nível, medalha e cidade: não dá para saber de quem é a premiação
+            de_dois = {chave for n, *resto in con.execute(consulta)
+                       for chave in (tuple(resto),) if chave in juntas and juntas[chave] != ids.get(n)}
+            return {chave: ident for chave, ident in juntas.items() if chave not in de_dois}
+        except sqlite3.Error:
+            return {}
+        finally:
+            con.close()
+
     def substituir(self, registros: list[dict], atualizado_em: str) -> None:
         """Grava as premiações (já indexadas), a data da atualização e as tabelas-resumo num arquivo .tmp e
         troca a base por ele. Se algo falhar no meio, a base atual fica intacta."""

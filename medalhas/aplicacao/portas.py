@@ -40,6 +40,10 @@ class RepositorioPremiacoes(Protocol):
     def premiacoes_por_olimpiada(self) -> dict[str, int]:
         """Quantas premiações de cada olimpíada (sigla) a base atual tem; vazio se ainda não há base."""
 
+    def grafias_juntas(self) -> dict[tuple, str]:
+        """Os perfis da base atual que reúnem mais de uma grafia do nome: {identidade.chave_da_premiacao de cada
+        premiação deles: id do perfil}. Fica de fora a chave que é de dois perfis; vazio se ainda não há base."""
+
 
 # ---------------------------------------------------------------- leitura
 

@@ -146,6 +146,24 @@ aparecem na mesma edição (são duas pessoas, e as travas os barram), o que est
 amostra de 40 junções sorteadas e conferidas à mão, nenhuma estava errada. Um homônimo já separado (com a cidade
 no id) recebeu uma grafia, a da mesma cidade.
 
+### Grafias que já estavam juntas
+
+As condições de nome pouco comum, de prenome, de grafia rara e de "outra leitura" dependem da base inteira. Cada
+edição nova faz alguns nomes cruzarem um limite por pouco, ou traz à cidade um nome que encaixa numa inicial, e
+separaria perfis publicados sem nenhuma prova nova contra eles. Por isso as grafias que estavam num perfil só na base
+anterior **continuam juntas**, e só se separam com prova de que são duas pessoas: uma edição em comum, as travas da
+seção 3 ou homônimos que as regras de nome exato separaram. Esses pares entram no agrupamento antes dos outros; quem
+nunca esteve junto segue as condições de sempre.
+
+- **Uma junção errada** não se desfaz sozinha: ponha o par de ids em `PERFIS_SEPARADOS` (`dominio/identidade.py`), com
+  um comentário dizendo a origem.
+- **As junções à mão** (`PERFIS_REUNIDOS`) não se perpetuam por esta regra: quem sai da tabela volta a se separar.
+- **O resultado depende da base anterior:** gerar a partir do zero aplica só as outras condições.
+
+**Números** (base de 23/12/2026, com as menções): a OBMEP e a OBM 2026 e a trava da subida de nível separavam 65
+perfis por grafia; com a regra, 3, todos pelos níveis da OBMEP. Nenhum perfil reuniu premiações que estavam em perfis
+diferentes.
+
 ### O que fica de fora de propósito
 
 - **Erro de letra no prenome** (primeira palavra, ou palavra que na base é quase sempre prenome): Natan/Natani,

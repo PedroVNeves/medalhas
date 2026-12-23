@@ -327,6 +327,36 @@ class TestGrafiasDiferentes(unittest.TestCase):
         juntar(ps)
         self.assertEqual({p["aluno_id"] for p in ps}, {"ALICE BARROS LOURENCINI PALAORO|ES"})
 
+    def test_grafias_ja_juntas_so_se_separam_com_prova(self):
+        inteiro, curto = "MIGUEL TUPIARA HEMMEL SANTO SILVA", "MIGUEL TUPIARA HEMMEL S SILVA"
+        laerte = ("EE LAERTE", "SAO PAULO", "SP")
+
+        def geracao(*novas, juntas=None):
+            ps = [em(inteiro, 2025, *laerte, nivel="2"), em(curto, 2023, *laerte, nivel="1"), *novas]
+            todas = ps + [dict(p) for p in POVO]
+            identidade.atribuir_alunos(todas)
+            identidade.juntar_grafias(todas, juntas)
+            return ps, ps[0]["aluno_id"] == ps[1]["aluno_id"]
+        antes, juntos = geracao()
+        self.assertTrue(juntos)
+        juntas = {identidade.chave_da_premiacao(p): p["aluno_id"] for p in antes}
+        # um nome novo na cidade encaixa no "S": sem a base anterior separa, com ela continua junto
+        salomao = em("MIGUEL SALOMAO", 2026, "EE OUTRA", "SAO PAULO", "SP")
+        self.assertFalse(geracao(salomao)[1])
+        ps, juntos = geracao(salomao, juntas=juntas)
+        self.assertTrue(juntos)
+        self.assertNotEqual(ps[2]["aluno_id"], ps[0]["aluno_id"])   # e ninguém novo entra por causa disso
+        # provas de que são duas pessoas: a mesma edição, os níveis e a correção à mão
+        self.assertFalse(geracao(em(curto, 2025, *laerte, nivel="2"), juntas=juntas)[1])
+        self.assertFalse(geracao(em(curto, 2022, *laerte, nivel="3"), em(curto, 2023, *laerte, nivel="3"),
+                                 juntas=juntas)[1])
+        par = frozenset({f"{inteiro}|SP", f"{curto}|SP"})
+        with mock.patch.object(identidade, "PERFIS_SEPARADOS", frozenset({par})):
+            self.assertFalse(geracao(juntas=juntas)[1])
+        # a junção à mão não se perpetua por aqui: tirou de PERFIS_REUNIDOS, separa
+        with mock.patch.object(identidade, "PERFIS_REUNIDOS", {"OUTRO|SP": f"{inteiro}|SP"}):
+            self.assertFalse(geracao(salomao, juntas=juntas)[1])
+
     def test_sem_maioria_clara_fica_a_grafia_usual(self):
         # 2 listas com um erro (Pereria) contra 1 certa: pouco para decidir; fica a grafia usual na base
         ps = [em("ADRIANO BORGES PERERIA FERREIRA", 2016, "EE Um", "Maceió", nivel="2"),

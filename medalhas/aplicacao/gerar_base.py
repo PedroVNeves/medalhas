@@ -97,7 +97,9 @@ def gerar_base(coletores: Iterable[Coletor], repositorio: RepositorioPremiacoes,
     com_cidade = escolas.completar_municipios(premiacoes, provas)
     log(f"Escolas: {com_cidade} premiações sem cidade ganharam a da escola de mesmo nome no estado")
     # depois da cidade das escolas: a mesma cidade é uma das provas de que duas grafias são a mesma pessoa
-    absorvidos = identidade.juntar_grafias(premiacoes)
+    juntas = repositorio.grafias_juntas()
+    log(f"Identidades: {len(set(juntas.values()))} perfis da base atual com mais de uma grafia do nome")
+    absorvidos = identidade.juntar_grafias(premiacoes, juntas)
     log(f"Identidades: {len(absorvidos)} perfis com outra grafia do nome juntados ao da mesma pessoa "
         f"({len(set(absorvidos.values()))} perfis os receberam)")
     reunidos = identidade.reunir_perfis(premiacoes)
