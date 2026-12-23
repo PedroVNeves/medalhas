@@ -38,3 +38,4 @@ class Premiacao(TypedDict):
     fonte: str               # página oficial onde o resultado foi publicado
     aluno_id: NotRequired[str]   # preenchido pela regra de identidade (dominio.identidade)
     aluno_id_absorvido: NotRequired[str]   # id do perfil que foi juntado a aluno_id
+    nome_abreviado: NotRequired[str]   # nome como veio na lista, quando foi trocado pelo completo

@@ -18,7 +18,7 @@ from urllib.parse import quote
 
 from medalhas.adaptadores.http import imagens, limites
 from medalhas.adaptadores.http.servidor import Servidor
-from medalhas.adaptadores.sqlite import LeituraSqlite, RepositorioSqlite
+from medalhas.adaptadores.sqlite import LeituraSqlite, RepositorioSqlite, gravacao
 from medalhas.aplicacao.gerar_base import gerar_base
 from medalhas.aplicacao.portas import Criterios
 from medalhas.dominio.enderecos import slug
@@ -582,6 +582,34 @@ class TestPerfisQueSumiram(unittest.TestCase):
                         self.assertEqual((antiga[0], ambigua[0]), ("TEODORA VILAR BRAGANCA|", "BIA LIMA|"))
         self.assertEqual(antiga, ("TEODORA VILAR BRAGANCA|CE", "teodora-vilar-braganca-ce"))
         self.assertIsNone(ambigua)
+
+    def test_nome_abreviado_que_e_completado(self):
+        # a Itabirana traz o nome sem o último sobrenome; ele aparece inteiro quando a pessoa é premiada na OBM
+        def base(*novas):
+            return [p("Teodora Vilar Braganca", None, "OITM", 2025, "Prata", "1", escola="Colégio Um"), *novas,
+                    *(p(f"FULANO{i} BELTRANO{i}", "RR", "OBMEP", 2020, "Ouro") for i in range(50))]
+        completo = p("Teodora Vilar Braganca Couto", "CE", "OBM", 2026, "Ouro", "1")
+        outra = p("Teodora Vilar Braganca", "PE", "OBMEP", 2026, "Ouro", "1", escola="EE Dois", municipio="Recife")
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "medalhas.db"
+            # a terceira geração confere que o endereço continua valendo
+            for novas, esperado in (((), "TEODORA VILAR BRAGANCA|"), ((completo,), "TEODORA VILAR BRAGANCA COUTO|CE"),
+                                    ((completo,), "TEODORA VILAR BRAGANCA COUTO|CE")):
+                gerar_base([ColetorFalso("OBMEP", [dict(x) for x in base(*novas)])], RepositorioSqlite(caminho),
+                           log=lambda _: None)
+                with LeituraSqlite(caminho).sessao() as s:
+                    self.assertEqual(s.enderecos().resolver("aluno", "teodora-vilar-braganca")[0], esperado)
+            gerar_base([ColetorFalso("OBMEP", [dict(x) for x in base(completo, outra)])], RepositorioSqlite(caminho),
+                       log=lambda _: None)
+            with LeituraSqlite(caminho).sessao() as s:
+                self.assertEqual(s.enderecos().resolver("aluno", "teodora-vilar-braganca-pe")[0],
+                                 "TEODORA VILAR BRAGANCA|PE")
+
+    def test_nome_abreviado_de_duas_pessoas_nao_leva_a_ninguem(self):
+        registros = [{"nome_abreviado": "Bia Lima", "aluno_id": "BIA LIMA SA|SP"},
+                     {"nome_abreviado": "Bia Lima", "aluno_id": "BIA LIMA SA|PE"},
+                     {"nome_abreviado": "Téo Vilar", "aluno_id": "TEO VILAR SA|CE"}, {"aluno_id": "ANA|RR"}]
+        self.assertEqual(gravacao._perfis_abreviados(registros), {"TEO VILAR|": "TEO VILAR SA|CE"})
 
     def test_escola_que_muda_de_nome_exibido_mantem_o_endereco(self):
         def base(escola, vezes):

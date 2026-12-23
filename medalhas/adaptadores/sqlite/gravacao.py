@@ -65,6 +65,7 @@ class RepositorioSqlite:
             con.execute("INSERT INTO meta VALUES ('atualizado_em', ?)", (atualizado_em,))
             # perfis de outra grafia juntados pela identidade (identidade.juntar_grafias): id antigo -> id atual
             absorvidos = {r["aluno_id_absorvido"]: r["aluno_id"] for r in registros if r.get("aluno_id_absorvido")}
+            absorvidos = {**_perfis_abreviados(registros), **absorvidos}
             gravar_resumos(con, absorvidos, anterior=self.caminho)
             con.execute("ANALYZE")   # estatísticas para o SQLite escolher o índice certo em cada consulta
             con.commit()
@@ -267,6 +268,19 @@ def gravar_enderecos(con: sqlite3.Connection, alunos: dict, escolas: dict, cidad
     con.executemany("INSERT INTO enderecos VALUES (?, ?, ?)",
                     ((tipo, endereco, ident) for tipo in (ALUNO, ESCOLA, CIDADE)
                      for endereco, ident in enderecos.aceitos(tipo) if endereco != enderecos.de(tipo, ident)))
+
+
+def _perfis_abreviados(registros: list[dict]) -> dict[str, str]:
+    """{id que o perfil teria com o nome abreviado da lista: id do perfil com o nome completo}.
+
+    Quem vem sem estado tem o perfil "NOME|" até aparecer numa olimpíada com o nome completo; aí o nome muda
+    (identidade.completar_identidades) e nem a premiação serve para achar o perfil antigo. O nome abreviado que hoje
+    é de mais de uma pessoa fica de fora: não dá para saber de quem era o endereço."""
+    donos: dict[str, set[str]] = {}
+    for r in registros:
+        if r.get("nome_abreviado"):
+            donos.setdefault(f"{normalizar(r['nome_abreviado'])}|", set()).add(r["aluno_id"])
+    return {antigo: next(iter(ids)) for antigo, ids in donos.items() if len(ids) == 1}
 
 
 # O que identifica uma premiação entre duas gerações da base (o id e o aluno mudam; isto não)

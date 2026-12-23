@@ -160,6 +160,7 @@ def completar_identidades(premiacoes: list[Premiacao]) -> tuple[int, int]:
     2. nome abreviado ('Enzo Holanda') que é subsequência de um único nome completo de medalhista de
        alto nível (OBM ou internacionais) -> adota o nome completo (a UF sai em atribuir_alunos). Nas
        internacionais de informática (EGOI, IOAI), os medalhistas da OBI também contam: é de lá que vêm.
+       O nome da lista fica em nome_abreviado, para o endereço antigo levar ao perfil completo.
 
     Fora das olimpíadas de alto nível, o passo 1 só vale para nome raro (ver _pode_usar_o_nome).
 
@@ -205,7 +206,7 @@ def completar_identidades(premiacoes: list[Premiacao]) -> tuple[int, int]:
         lista = candidatos_informatica if area(p["competicao"]) == "Informática" else candidatos
         achados = {nome for c, nome in lista if len(c) > len(palavras) and _subsequencia(palavras, c)}
         if len(achados) == 1:
-            p["nome"] = next(iter(achados))
+            p["nome_abreviado"], p["nome"] = p["nome"], next(iter(achados))
             abreviados += 1
     return exatos, abreviados
 

@@ -188,6 +188,8 @@ class TestIdentidade(unittest.TestCase):
         ps = [premiacao("Enzo Holanda Sampaio", "CE", competicao="OBM"), premiacao("Enzo Holanda", None, "IMO")]
         self.assertEqual(identidade.completar_identidades(ps), (0, 1))
         self.assertEqual(ps[1]["nome"], "Enzo Holanda Sampaio")
+        self.assertEqual(ps[1]["nome_abreviado"], "Enzo Holanda")   # para o endereço antigo
+        self.assertNotIn("nome_abreviado", ps[0])
 
     def test_nome_abreviado_na_informatica_internacional_busca_na_obi(self):
         ps = [premiacao("Talita Ribeiro de Rezende", "SP", competicao="OBI"), premiacao("Talita Rezende", None, "EGOI"),
