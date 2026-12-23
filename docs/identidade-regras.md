@@ -173,7 +173,8 @@ homônimos viraria uma ponte entre eles.
 - **O nome exibido** é a grafia do id (a OBM continua preferida entre as premiações com essa grafia, por ter
   acentos). As outras grafias continuam nas premiações e na busca.
 - **Os endereços dos perfis absorvidos continuam valendo** e redirecionam (301) para o perfil que ficou, como nas
-  correções à mão. Um endereço antigo nunca toma o de outra pessoa.
+  correções à mão. Um endereço antigo nunca toma o de outra pessoa. Cada geração da base herda os endereços antigos
+  que a anterior já aceitava, então eles não se perdem com o tempo.
 
 ### Números
 

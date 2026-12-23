@@ -527,6 +527,48 @@ class TestPerfisQueSumiram(unittest.TestCase):
             with LeituraSqlite(caminho).sessao() as s:
                 self.assertEqual(s.enderecos().resolver("aluno", "teodora-vilar-al-arapiraca"),
                                  ("TEODORA VILAR|AL", "teodora-vilar-al"))
+            # e continua levando a ele nas gerações seguintes, em que a anterior já não tem o perfil que sumiu
+            for _ in range(2):
+                gerar_base([ColetorFalso("OBMEP", base(2019))], RepositorioSqlite(caminho), log=lambda _: None)
+            with LeituraSqlite(caminho).sessao() as s:
+                self.assertEqual(s.enderecos().resolver("aluno", "teodora-vilar-al-arapiraca"),
+                                 ("TEODORA VILAR|AL", "teodora-vilar-al"))
+
+    def test_escola_que_muda_de_nome_exibido_mantem_o_endereco(self):
+        def base(escola, vezes):
+            return [p("TEODORA VILAR", "AL", "OBMEP", 2015 + i, "Prata", "2", escola=escola, municipio="Maceió")
+                    for i in range(vezes)]
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "medalhas.db"
+            enderecos = []
+            for premiacoes in (base("EE Silvio Ferreira", 1), base("Escola Estadual Silvio Ferreira", 3)):
+                gerar_base([ColetorFalso("OBMEP", premiacoes)], RepositorioSqlite(caminho), log=lambda _: None)
+                with LeituraSqlite(caminho).sessao() as s:
+                    enderecos += s.enderecos().fatia("escola", 0, 9)
+                    if len(enderecos) == 2:
+                        self.assertEqual(s.enderecos().resolver("escola", enderecos[0])[1], enderecos[1])
+        self.assertEqual(len(set(enderecos)), 2)   # o endereço mudou mesmo
+
+    def test_endereco_herdado_segue_o_perfil_que_tambem_sumiu(self):
+        def base(nome):
+            return [p(nome, "AL", "OBMEP", 2021, "Prata", "2", escola="EE Um", municipio="Maceió"),
+                    p("CAIO LIMA", "AL", "OBMEP", 2021, "Ouro", "2", escola="EE Dois", municipio="Arapiraca")]
+        primeiro, segundo, terceiro = "TEODORA VILAR|AL", "TEODORA VILAR|PE", "TEODORA VILAR|CE"
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "medalhas.db"
+            for destino in (primeiro, segundo, terceiro):   # o perfil muda de id a cada geração
+                def mover(premiacoes, destino=destino):
+                    for x in premiacoes:
+                        if x["aluno_id"] == primeiro:
+                            x["aluno_id"] = destino
+                    return {}
+                with mock.patch("medalhas.dominio.identidade.reunir_perfis", mover):
+                    gerar_base([ColetorFalso("OBMEP", base("TEODORA VILAR"))], RepositorioSqlite(caminho),
+                               log=lambda _: None)
+            with LeituraSqlite(caminho).sessao() as s:
+                for antigo in ("teodora-vilar-al", "teodora-vilar-pe"):
+                    self.assertEqual(s.enderecos().resolver("aluno", antigo), (terceiro, "teodora-vilar-ce"))
+                self.assertEqual(s.enderecos().resolver("aluno", "caio-lima-al")[0], "CAIO LIMA|AL")
 
 
 class TestCidadeRenomeada(unittest.TestCase):

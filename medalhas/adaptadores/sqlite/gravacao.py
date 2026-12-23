@@ -1,6 +1,8 @@
 """Repositório de escrita: grava as premiações e pré-calcula tudo o que o site lê: tabelas-resumo de alunos,
 escolas e cidades, os endereços das páginas e os índices das sugestões da busca."""
 import sqlite3
+from collections.abc import Iterator
+from itertools import chain
 from pathlib import Path
 
 from ...dominio.enderecos import ALUNO, CIDADE, ESCOLA, Enderecos, slug, texto_escola
@@ -228,16 +230,22 @@ def gravar_enderecos(con: sqlite3.Connection, alunos: dict, escolas: dict, cidad
     existir, que levam ao perfil certo: as grafias corrigidas à mão e os perfis absorvidos (id antigo -> id que
     ficou, de identidade.juntar_grafias) e qualquer outro perfil da base anterior que sumiu, que leva ao perfil
     que ficou com as premiações dele (_perfis_que_sumiram). Escolas vão da mais premiada para a menos: quando o
-    endereço montado pelo id de duas coincide ("A B|C|UF" e "A B C||UF"), ele leva à maior."""
+    endereço montado pelo id de duas coincide ("A B|C|UF" e "A B C||UF"), ele leva à maior. Os endereços antigos que
+    a base anterior já aceitava são herdados (_enderecos_herdados), depois de todos os outros."""
     por_tamanho = sorted(escolas.values(), key=lambda e: (-e["total"], e["id"]))
     antigos = _enderecos_antigos(con) + [(slug(antigo), ident) for antigo, ident in sorted((absorvidos or {}).items())]
     ja_aceitos = {endereco for endereco, _ in antigos}
     antigos += [(e, i) for e, i in _perfis_que_sumiram(con, anterior, alunos) if e not in ja_aceitos]
+    antigas_escolas = _paginas_que_sumiram(con, anterior, "escolas", "escola_chave", escolas)
+    antigas_cidades = _paginas_que_sumiram(con, anterior, "cidades", "municipio_busca || '|' || uf", cidades)
     enderecos = Enderecos([(i, i) for i in alunos],
                           [(e["id"], texto_escola(e["nome"], e["municipio"], e["uf"])) for e in por_tamanho],
-                          [(i, i) for i in cidades], antigos,
-                          _paginas_que_sumiram(con, anterior, "escolas", "escola_chave", escolas),
-                          _paginas_que_sumiram(con, anterior, "cidades", "municipio_busca || '|' || uf", cidades))
+                          [(i, i) for i in cidades],
+                          chain(antigos, _enderecos_herdados(anterior, ALUNO, "alunos", alunos, antigos)),
+                          chain(antigas_escolas,
+                                _enderecos_herdados(anterior, ESCOLA, "escolas", escolas, antigas_escolas)),
+                          chain(antigas_cidades,
+                                _enderecos_herdados(anterior, CIDADE, "cidades", cidades, antigas_cidades)))
     for tipo, grupo in ((ALUNO, alunos), (ESCOLA, escolas), (CIDADE, cidades)):
         for item in grupo.values():
             item["endereco"] = enderecos.de(tipo, item["id"])
@@ -319,6 +327,36 @@ def _paginas_que_sumiram(con: sqlite3.Connection, anterior: Path | None, tabela:
     # o oficial antigo e o montado pelo id antigo (o que o site usava nos links)
     return [(endereco, max(sorted(v), key=v.get)) for s, v in sorted(votos.items())
             for endereco in dict.fromkeys(filter(None, (enderecos[s], slug(s))))]
+
+
+def _enderecos_herdados(anterior: Path | None, tipo: str, tabela: str, existentes: dict,
+                        antigos: list[tuple[str, str]]) -> Iterator[tuple[str, str]]:
+    """(endereço, id) de todo endereço que a base anterior aceitava, um por vez (são centenas de milhares):
+
+    - os que já eram antigos: sem isto um redirecionamento só duraria uma geração, porque a seguinte compara
+      apenas com a anterior, em que a página já tinha sumido;
+    - o oficial de cada página: o da escola sai do nome exibido, que muda quando uma lista nova traz outra grafia.
+
+    antigos: os endereços das páginas que sumiram agora. Se a página a que o endereço levava também sumiu, ele
+    segue para a que ficou no lugar dela."""
+    if not anterior or not anterior.exists():
+        return
+    destino_de: dict[str, str] = {}
+    for endereco, ident in antigos:
+        destino_de.setdefault(endereco, ident)
+    try:
+        velha = sqlite3.connect(f"file:{anterior}?mode=ro", uri=True)
+        try:
+            for endereco, ident, oficial in velha.execute(
+                    f"""SELECT e.endereco, e.id, t.endereco FROM enderecos e LEFT JOIN {tabela} t ON t.id = e.id
+                        WHERE e.tipo = ? UNION ALL SELECT endereco, id, endereco FROM {tabela}""", (tipo,)):
+                destino = ident if ident in existentes else destino_de.get(oficial) or destino_de.get(slug(ident))
+                if endereco and destino:
+                    yield endereco, destino
+        finally:
+            velha.close()
+    except sqlite3.Error:
+        return
 
 
 def _enderecos_antigos(con: sqlite3.Connection) -> list[tuple[str, str]]:
