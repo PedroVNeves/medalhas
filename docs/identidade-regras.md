@@ -72,6 +72,10 @@ Premiações com o mesmo nome no mesmo estado são divididas em pessoas diferent
   quase todo ano seriam divididos. Na base de 23/12/2026, com as menções, a trava dividiu 426 perfis; em 385 os pedaços
   não têm escola nem cidade em comum, em 36 têm só a cidade e em 5, a escola.
 
+As três travas de nível valem também para a **OMM** (Olimpíada Mineira), que usa os níveis da OBMEP, e contam as duas
+juntas: um nível 3 da OMM em 2012 e um nível 1 da OBMEP em 2015 são duas pessoas. Na base de 24/12/2026, isso separou
+seis premiações da OMM que tinham caído no perfil de um homônimo.
+
 A união entre estados confere os mesmos níveis: um nível 2 em SP em 2016 e um nível 1 no PR em 2026 são duas pessoas.
 
 A divisão é por cidade, depois por escola, depois no tempo. O maior pedaço fica com `NOME|UF` e os outros

@@ -482,6 +482,22 @@ class TestGrafiasDiferentes(unittest.TestCase):
         identidade.atribuir_alunos(ps)
         self.assertNotEqual(ps[0]["aluno_id"], ps[1]["aluno_id"])
 
+    def test_travas_de_nivel_valem_para_a_omm_junto_com_a_obmep(self):
+        def de(olimpiada, ano, nivel, municipio="Betim"):
+            return em("Isabela Lima Moura", ano, f"EE {municipio}", municipio, "MG", olimpiada, nivel=nivel)
+        for a, b in (((2012, "3"), (2015, "1")), ((2015, "2"), (2025, "2")), ((2012, "1"), (2022, "3"))):
+            for x, y in (("OMM", "OBMEP"), ("OBMEP", "OMM"), ("OMM", "OMM")):
+                with self.subTest(a=a, b=b, x=x, y=y):
+                    ps = [de(x, *a), de(y, *b, "Passos")]
+                    identidade.atribuir_alunos(ps)
+                    self.assertNotEqual(ps[0]["aluno_id"], ps[1]["aluno_id"])
+        # a carreira normal, com troca de cidade, continua num perfil só
+        ps = [de("OBMEP", 2014, "1"), de("OMM", 2014, "1"), de("OMM", 2016, "2"), de("OBMEP", 2018, "3", "Passos")]
+        identidade.atribuir_alunos(ps)
+        self.assertEqual(len({p["aluno_id"] for p in ps}), 1)
+        # os níveis das outras olimpíadas não entram nas travas
+        self.assertTrue(identidade._cabe_numa_pessoa([de("OITM", 2015, "2"), de("OBMEP", 2016, "1")]))
+
     def test_subida_de_nivel_da_obmep_lenta_demais_e_outra_pessoa(self):
         def obmep(ano, nivel, municipio="Maceió", uf="AL"):
             return em("Isabela Lima Moura", ano, f"EE {municipio}", municipio, uf, nivel=nivel)

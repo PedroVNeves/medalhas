@@ -31,6 +31,9 @@ from .texto import normalizar
 MAX_ANOS_CARREIRA = 12              # do 6º ano do fundamental ao fim da faculdade
 MAX_ANOS_ATE_A_UNIVERSIDADE = 16    # o mesmo, para nome raro com premiação universitária no fim (_cabe_na_carreira)
 MAX_ANOS_SEM_PREMIO = 8             # intervalo sem premiação que, numa carreira longa demais, separa duas pessoas
+# Olimpíadas com os níveis da OBMEP (1 = 6º e 7º ano, 2 = 8º e 9º, 3 = ensino médio): as travas de nível valem para
+# elas, em conjunto. A OMM diz isso no regulamento
+COM_NIVEL_DA_OBMEP = frozenset({"OBMEP", "OMM"})
 # O mesmo nível da OBMEP mais anos depois que isto é outra pessoa. Os níveis 1 e 2 cobrem 2 séries cada. O nível 3
 # cobre o ensino médio, que dura 4 anos nas escolas técnicas (IFs, Liberato, ETEs), e há quem recomece o médio ao
 # entrar numa delas: com 3 anos, 14 medalhistas de escola técnica seriam divididos (ver docs/identidade-regras.md)
@@ -260,7 +263,7 @@ def _mesma_edicao_em_lugares_diferentes(a: Premiacao, b: Premiacao) -> bool:
 def _nivel_regride(registros: list[Premiacao]) -> bool:
     """Na OBMEP o nível só sobe com os anos (1 -> 2 -> 3): um nível menor num ano posterior é de outra pessoa."""
     niveis = sorted((p["ano"], int(p["nivel"])) for p in registros
-                    if p["competicao"] == "OBMEP" and p.get("nivel") in ("1", "2", "3"))
+                    if p["competicao"] in COM_NIVEL_DA_OBMEP and p.get("nivel") in ("1", "2", "3"))
     return any(depois[0] > antes[0] and depois[1] < antes[1] for antes, depois in zip(niveis, niveis[1:]))
 
 
@@ -269,7 +272,7 @@ def _nivel_parado(registros: list[Premiacao]) -> bool:
     Lima da Silva" do nível 1 em 2012 não é a do nível 1 em 2022)."""
     anos: dict[str, list[int]] = {}
     for p in registros:
-        if p["competicao"] == "OBMEP" and p.get("nivel") in MAX_ANOS_MESMO_NIVEL:
+        if p["competicao"] in COM_NIVEL_DA_OBMEP and p.get("nivel") in MAX_ANOS_MESMO_NIVEL:
             anos.setdefault(p["nivel"], []).append(p["ano"])
     return any(max(a) - min(a) > MAX_ANOS_MESMO_NIVEL[nivel] for nivel, a in anos.items())
 
@@ -278,7 +281,8 @@ def _nivel_demora(registros: list[Premiacao]) -> bool:
     """O nível da OBMEP sobe em mais anos que MAX_ANOS_SUBIDA de uma premiação para a seguinte: é outra pessoa (o
     nível 2 de 2014 em Guarulhos não é o nível 3 de 2026 em Poá). Só contam premiações seguidas: quem é premiado
     quase todo ano e fez o médio técnico pode ter 7 anos entre o primeiro nível 2 e o último nível 3."""
-    niveis = sorted({(p["ano"], p["nivel"]) for p in registros if p["competicao"] == "OBMEP" and p.get("nivel")})
+    niveis = sorted({(p["ano"], p["nivel"]) for p in registros
+                     if p["competicao"] in COM_NIVEL_DA_OBMEP and p.get("nivel")})
     return any(depois - antes > MAX_ANOS_SUBIDA.get((de, para), MAX_ANOS_CARREIRA)
                for (antes, de), (depois, para) in zip(niveis, niveis[1:]))
 
@@ -780,7 +784,7 @@ def _series_coerentes(registros: list[Premiacao], com_iniciacao: bool = False) -
     são a mesma pessoa, embora caibam numa carreira de 12 anos e o nível não regrida. com_iniciacao confere também as
     séries da Iniciação da OBI."""
     series = {(p["ano"], SERIES_DO_NIVEL[p["nivel"]]) for p in registros
-              if p["competicao"] == "OBMEP" and p.get("nivel") in SERIES_DO_NIVEL}
+              if p["competicao"] in COM_NIVEL_DA_OBMEP and p.get("nivel") in SERIES_DO_NIVEL}
     if com_iniciacao:
         series |= {(p["ano"], SERIES_DA_INICIACAO) for p in registros
                    if p["competicao"] == "OBI" and (p.get("nivel") or "").startswith("Iniciação")}
