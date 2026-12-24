@@ -84,6 +84,11 @@ CATALOGO: dict[str, Olimpiada] = {o.sigla: o for o in [
               escala="REGIONAL", pontua_outros_premios=True),
     # brasileira, só para meninas (convidadas pelo desempenho em outras olimpíadas); fora do edital do IMPA
     Olimpiada("TM2", "Torneio Meninas na Matemática (TM²)", "Matemática", "https://www.tm2.org.br", escala="OBMEP"),
+    # brasileiras, em fase única; fora do edital do IMPA. A Elon Lages Lima é universitária
+    Olimpiada("CJP", "Competição Jacob Palis Júnior de Matemática", "Matemática",
+              f"{_OBM}/competicao-jacob-palis-junior-de-matematica/", escala="OBMEP"),
+    Olimpiada("CEL", "Competição Elon Lages Lima de Matemática", "Matemática",
+              f"{_OBM}/competicao-elon-lages-lima-de-matematica/", escala="OBMEP"),
 ]}
 
 

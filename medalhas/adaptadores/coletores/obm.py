@@ -81,8 +81,9 @@ def ler_pagina(pagina: str, nomes_das_colunas: dict[str, str | None] = COLUNAS,
         colunas = None
         for celulas in celulas_das_linhas(tabela.group(0)):
             minusculas = [c.lower() for c in celulas]
-            if "nome" in minusculas:
-                colunas = [nomes_das_colunas.get(c) for c in minusculas]
+            nomes = [nomes_das_colunas.get(c) for c in minusculas]
+            if "nome" in nomes:
+                colunas = nomes
                 continue
             if colunas is None:   # tabela sem cabeçalho: Nome | Prêmio | Cidade
                 colunas = ["nome", "premio", "cidade"]

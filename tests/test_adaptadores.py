@@ -261,7 +261,7 @@ class TestColetores(unittest.TestCase):
 
 
 class TestCompeticoesDaAOBM(unittest.TestCase):
-    """TM²: um índice com o link de cada edição, e uma página por edição."""
+    """TM², Jacob Palis e Elon Lages Lima: um índice com o link de cada edição, e uma lista por edição."""
 
     def coletar(self, sigla, paginas):
         """Premiações de `sigla`, com `paginas` (endereço -> página) no lugar da internet."""
@@ -298,6 +298,42 @@ class TestCompeticoesDaAOBM(unittest.TestCase):
             [(2021, "A", "Ana Lima", "RECIFE", "PE", "Ouro", "Ouro", "32", "u21"),
              (2021, "B", "Bia Reis", "NATAL", "RN", "Menção Honrosa", "Menção Honrosa", "22", "u21"),
              (2025, "1", "Clara Dias", "Belém", "PA", "Prata", "Prata", "18", "u25")])
+
+    def test_elon_lages_lima_tem_duas_edicoes_em_2021_sem_cidade(self):
+        ps = self.coletar("CEL", {
+            aobm.COMPETICOES["CEL"].indice: '<a href="a">Premiados 1ª Competição Elon Lages Lima de Matemática 2021</a>'
+                                            '<a href="b">Premiados 2ª Competição Elon Lages Lima de Matemática 2021</a>'
+                                            '<a href="c">5ª Competição Elon lages Lima de Matemática 2024</a>',
+            "a": self.tabela(("Nome", "Pontuação", "Premiação"), ("Ana Lima", "11", "Menção Honrosa")),
+            "b": self.tabela(("Nome", "Pontuação", "Prêmio"), ("Ana Lima", "25", "Ouro especial")),
+            "c": self.tabela(("Nome Completo", "Cidade", "Estado", "Pontuação", "Prêmio"),
+                             ("Bia Reis", "Natal", "RN", "24", "Bronze")),
+        })
+        self.assertEqual([(p["ano"], p["nome"], p["municipio"], p["uf"], p["medalha"], p["premio"], p["pontos"],
+                           p["fonte"]) for p in ps],
+                         [(2021, "Ana Lima", None, None, "Menção Honrosa", "Menção Honrosa", "11", "a"),
+                          (2021, "Ana Lima", None, None, "Ouro", "Ouro especial", "25", "b"),
+                          (2024, "Bia Reis", "Natal", "RN", "Bronze", "Bronze", "24", "c")])
+        self.assertEqual({p["nivel"] for p in ps}, {"Universitário"})
+
+    def test_jacob_palis_de_2022_em_pdf(self):
+        folha = [[(180, "1ª Competição Jacob Palis Júnior de Matemática")],
+                 [(160, "PREMIADOS - NÍVEL 2 (8º e 9º anos)")],
+                 [(161, "Nome"), (317, "Cidade - Estado"), (438, "Total"), (482, "Prêmio")],
+                 [(106, "Ana Lima"), (321, "Fortaleza  - CE"), (444, "7"), (488, "Menção")]]
+        seguinte = [[(106, "Bia Reis"), (321, "Barra dos Coqueiros - SE"), (444, "12"), (488, "Ouro")]]
+        indice = {aobm.COMPETICOES["CJP"].indice: '<a href="r.pdf">Premiados 1ª Competição Jacob Palis Júnior 2022</a>'}
+        with mock.patch.object(aobm, "baixar_bytes", return_value=b"%PDF-"), \
+                mock.patch.object(aobm, "paginas", return_value=[folha, seguinte]), \
+                mock.patch.object(aobm, "linhas_do_pdf", side_effect=enumerate):
+            ps = self.coletar("CJP", indice)
+            self.assertEqual([(p["ano"], p["nivel"], p["nome"], p["municipio"], p["uf"], p["premio"], p["pontos"])
+                              for p in ps],
+                             [(2022, "2", "Ana Lima", "Fortaleza", "CE", "Menção Honrosa", "7"),
+                              (2022, "2", "Bia Reis", "Barra dos Coqueiros", "SE", "Ouro", "12")])
+            seguinte[0].pop(1)   # uma coluna a menos: o formato mudou, e adivinhar trocaria a cidade pela nota
+            with self.assertRaises(ValueError):
+                self.coletar("CJP", indice)
 
     def test_edicao_que_nao_abre_ou_vem_vazia_e_falha(self):
         indice = {aobm.COMPETICOES["TM2"].indice: '<a href="u">1º Torneio Meninas na Matemática - 2019</a>'}
