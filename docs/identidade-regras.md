@@ -82,7 +82,7 @@ ganham a cidade no id (`LUCAS ANTONIO SILVA|MG|DIVINOPOLIS`).
 - **Estados diferentes** viram uma pessoa só se o nome é raro (o número esperado de homônimos, estimado pela
   frequência de cada palavra, é baixo), as premiações cabem numa carreira (seção 3) e não há a mesma olimpíada no mesmo
   ano nos dois estados. Alunos de ponta mudam de estado para estudar.
-- **Sem estado** (IMO, EGOI, IOAI, Itabirana 2020+): a premiação vai para a pessoa de mesmo nome se ela é
+- **Sem estado** (IMO, EGOI, IOAI, Itabirana 2020+, Elon Lages Lima 2021): a premiação vai para a pessoa de mesmo nome se ela é
   única (em olimpíada de alto nível) ou se o nome é raro, ou se foi premiada na mesma escola. Senão, vira um
   perfil "sem estado".
 - **Nomes abreviados nas internacionais** ("Enzo Holanda") são completados quando há um único medalhista

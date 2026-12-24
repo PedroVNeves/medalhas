@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Medalhas · Medalhistas da OBMEP, OBM, OBI e IMO: busca e rankings</title>
-<meta name="description" content="Busque qualquer aluno ou escola e veja as medalhas na OBMEP, OBM, OBI, IMO e mais 19 olimpíadas científicas desde 1979. Rankings de alunos, escolas e estados, API e dados abertos.">
+<meta name="description" content="Busque qualquer aluno ou escola e veja as medalhas na OBMEP, OBM, OBI, IMO e mais 22 olimpíadas científicas desde 1979. Rankings de alunos, escolas e estados, API e dados abertos.">
 <link rel="canonical" href="https://medalhas.online/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="color-scheme" content="light dark">
@@ -21,7 +21,7 @@
 <meta property="og:site_name" content="Medalhas">
 <meta property="og:url" content="https://medalhas.online/">
 <meta property="og:title" content="Medalhas · Hall da Fama das Olimpíadas de Conhecimento do Brasil">
-<meta property="og:description" content="Mais de 1 milhão de premiações da OBMEP, OBM, OBI, IMO e mais 19 olimpíadas. Busque alunos e escolas e veja os rankings.">
+<meta property="og:description" content="Mais de 1 milhão de premiações da OBMEP, OBM, OBI, IMO e mais 22 olimpíadas. Busque alunos e escolas e veja os rankings.">
 <!-- imagem do cartão (1200×630, desenhada pelo servidor: adaptadores/http/imagens.py); aluno e escola têm a sua -->
 <meta property="og:image" content="https://medalhas.online/og/site.png">
 <meta property="og:image:width" content="1200">
@@ -452,7 +452,7 @@
         <button @click="toggleMulti('busca', 'nivel', n.id)" :class="[temValor(nivelEfetivo(bf.nivel), n.id) && 'on', impa3 && !niveisAceitos.includes(n.id) && 'opacity-40']" :title="impa3 && !niveisAceitos.includes(n.id) ? 'Fora do edital: travado pela pontuação IMPA edital' : `${fmt(n.n)} premiações · ${n.competicoes.join(', ')}`"><span x-text="nivelCurto(n.id)"></span><i x-show="impa3 && !niveisAceitos.includes(n.id)" x-icon="'lock'" class="ml-1 h-3 w-3"></i></button>
       </template>
     </div>
-    <div class="seg" title="Só alunas premiadas em olimpíadas para meninas (EGMO, PAGMO, EGOI), com todas as medalhas delas.">
+    <div class="seg" title="Só alunas premiadas em olimpíadas para meninas (EGMO, PAGMO, EGOI, TM²), com todas as medalhas delas.">
       <button @click="setBuscaFilter('sexo', '')" :class="!bf.sexo && 'on'" :aria-pressed="String(!!(!bf.sexo))">Todos</button>
       <button @click="setBuscaFilter('sexo', 'F')" :class="bf.sexo==='F' && 'on'" :aria-pressed="String(!!(bf.sexo==='F'))">Meninas</button>
     </div>
@@ -611,7 +611,7 @@
         <button @click="toggleMulti('rk', 'nivel', n.id)" :class="[temValor(nivelEfetivo(rk.f.nivel), n.id) && 'on', impa3 && !niveisAceitos.includes(n.id) && 'opacity-40']" :title="impa3 && !niveisAceitos.includes(n.id) ? 'Fora do edital: travado pela pontuação IMPA edital' : `${fmt(n.n)} premiações · ${n.competicoes.join(', ')}`"><span x-text="nivelCurto(n.id)"></span><i x-show="impa3 && !niveisAceitos.includes(n.id)" x-icon="'lock'" class="ml-1 h-3 w-3"></i></button>
       </template>
     </div>
-    <div class="seg" title="Só alunas premiadas em olimpíadas para meninas (EGMO, PAGMO, EGOI), com todas as medalhas delas.">
+    <div class="seg" title="Só alunas premiadas em olimpíadas para meninas (EGMO, PAGMO, EGOI, TM²), com todas as medalhas delas.">
       <button @click="setFilter('sexo', '')" :class="!rk.f.sexo && 'on'" :aria-pressed="String(!!(!rk.f.sexo))">Todos</button>
       <button @click="setFilter('sexo', 'F')" :class="rk.f.sexo==='F' && 'on'" :aria-pressed="String(!!(rk.f.sexo==='F'))">Meninas</button>
     </div>
@@ -626,7 +626,7 @@
     </div>
     <div x-show="rk.f.sexo" x-cloak class="filtros-fixo flex w-full items-center gap-2 rounded-xl border border-pink-400/25 bg-pink-400/5 px-3 py-2 text-xs text-pink-100">
       <i x-icon="'info'" class="h-3.5 w-3.5 flex-none"></i>
-      <span class="flex-1">As listas oficiais não informam o sexo. Por isso aqui entram só as alunas premiadas em olimpíadas ou etapas para meninas (EGMO, PAGMO, EGOI, Elas em Destaque da Itabirana), com todas as medalhas delas, inclusive OBMEP, OBM e OBI. Outras meninas medalhistas não aparecem neste filtro: se você é uma delas e quer entrar no ranking, <a href="mailto:pedro.vasconcelosneves@gmail.com?subject=Medalhas%3A%20incluir%20no%20ranking%20das%20meninas" class="underline">entre em contato</a>. <a href="/sobre#como-funciona" class="underline">Como funciona</a></span>
+      <span class="flex-1">As listas oficiais não informam o sexo. Por isso aqui entram só as alunas premiadas em olimpíadas ou etapas para meninas (EGMO, PAGMO, EGOI, TM², Elas em Destaque da Itabirana), com todas as medalhas delas, inclusive OBMEP, OBM e OBI. Outras meninas medalhistas não aparecem neste filtro: se você é uma delas e quer entrar no ranking, <a href="mailto:pedro.vasconcelosneves@gmail.com?subject=Medalhas%3A%20incluir%20no%20ranking%20das%20meninas" class="underline">entre em contato</a>. <a href="/sobre#como-funciona" class="underline">Como funciona</a></span>
     </div>
 
     <div x-show="impa3" class="filtros-fixo flex w-full items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/5 px-3 py-2 text-xs text-emerald-200">
@@ -1369,8 +1369,10 @@
         <li>OBQ (química): resultado final em PDF em <a class="link" href="https://obquimica.org/" target="_blank" rel="noopener">obquimica.org</a>, modalidades A e B, de 2025 em diante (os resultados de anos anteriores não estão mais publicados).</li>
         <li>OMIF (institutos federais): medalhistas em PDF em <a class="link" href="https://omif.com.br/" target="_blank" rel="noopener">omif.com.br</a>, 2018 e 2020–2026 (2019 só publicou classificados; não houve edição em 2024). O estado vem da sigla do instituto.</li>
         <li>Olimpíada Itabirana de Matemática (MG): resultados em PDF em <a class="link" href="https://www.olimpiadaitabirana.com.br/noticias/medalhistas/" target="_blank" rel="noopener">olimpiadaitabirana.com.br</a>, 2018–2026 (o PDF de 2023 é escaneado e não pôde ser lido). Vale um pouco menos que a OBMEP na nossa pontuação; a etapa “Elas em Destaque” vale como bronze. Sem estado na lista, ele é deduzido pelo nome só quando o nome é raro.</li>
+        <li>TM² (Torneio Meninas na Matemática): premiadas em <a class="link" href="https://www.tm2.org.br/premiacao/" target="_blank" rel="noopener">tm2.org.br</a>, 2019 e 2021–2026 (cidade e estado, sem escola). Vale como a OBMEP na nossa pontuação.</li>
+        <li>Competições Jacob Palis Júnior (2022 em diante) e Elon Lages Lima (universitária, 2021 em diante, com duas edições em 2021): premiados em <a class="link" href="https://www.obm.org.br/" target="_blank" rel="noopener">obm.org.br</a> (cidade e estado, sem escola; a Elon de 2021 não informa a cidade nem o estado). Valem como a OBMEP na nossa pontuação.</li>
         <li>Alunos são identificados por nome + estado. Nomes abreviados de forma diferente entre as listas podem aparecer separados.</li>
-        <li>Filtro meninas: nenhuma lista oficial informa o sexo, e adivinhar pelo nome erraria. Por isso o filtro inclui só as alunas premiadas em olimpíadas exclusivas para meninas (EGMO, PAGMO e EGOI), com todas as medalhas delas (OBMEP, OBM, OBI…). Outras meninas medalhistas ficam de fora do filtro, mas aparecem normalmente no ranking geral.</li>
+        <li>Filtro meninas: nenhuma lista oficial informa o sexo, e adivinhar pelo nome erraria. Por isso o filtro inclui só as alunas premiadas em olimpíadas exclusivas para meninas (EGMO, PAGMO, EGOI e TM²), com todas as medalhas delas (OBMEP, OBM, OBI…). Outras meninas medalhistas ficam de fora do filtro, mas aparecem normalmente no ranking geral.</li>
         <li>Toda premiação tem o link da página oficial para conferência.</li>
       </ul>
       <p class="mt-3 text-xs text-slate-500" x-show="ov?.atualizado_em">Base atualizada em <span x-text="ov?.atualizado_em"></span>.</p>

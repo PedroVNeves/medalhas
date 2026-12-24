@@ -10,8 +10,8 @@ tabelas, cada um num formato, muitos difíceis de achar. O Medalhas coleta essas
 quando duas premiações são da mesma pessoa ou da mesma escola, e deixa tudo pesquisável. Cada premiação
 mantém o link da página oficial de onde veio, para conferência.
 
-Hoje são **23 olimpíadas**, de **1979 a 2026**: cerca de **1 milhão de premiações** (873 mil menções honrosas,
-quase todas da OBMEP) de **699 mil alunos**, **60 mil escolas** e **5.600 cidades**.
+Hoje são **26 olimpíadas**, de **1979 a 2026**: cerca de **1 milhão de premiações** (877 mil menções honrosas,
+quase todas da OBMEP) de **700 mil alunos**, **61 mil escolas** e **5.600 cidades**.
 
 > Projeto pessoal e independente, feito por **Pedro Neves**. Não tem vínculo com as olimpíadas, a SBM, o
 > IMPA nem qualquer órgão público. Correções, remoção de dados e contato:
@@ -56,7 +56,7 @@ Requer só **Python 3.10+**. As dependências são opcionais:
 | Para | Instale | Sem ela |
 |---|---|---|
 | Imagens de compartilhamento (cartão do link e story) | `pip install -r requirements.txt` (Pillow) | o resto funciona; as imagens dão 404 |
-| Ler os PDFs da OBQ, OMIF e Itabirana ao gerar a base | `pip install pypdf` | essas três olimpíadas ficam de fora (as outras entram) |
+| Ler os PDFs da OBQ, OMIF, Itabirana e Jacob Palis 2022 ao gerar a base | `pip install pypdf` | essas quatro olimpíadas ficam de fora (as outras entram) |
 | Mudar classes de CSS do site | `npm install` (Tailwind) | o CSS já gerado (`web/css/site.css`) continua valendo |
 
 ```bash
@@ -92,10 +92,13 @@ ar não derruba a geração da base: ela é avisada no fim e as outras entram.
 | **Itabirana (OITM)** | 2018–2026 (sem 2023) | `olimpiadaitabirana.com.br/noticias/premiados<ano>/` → PDFs | nome, nível, escola, faixa e a etapa "Elas em Destaque"; cidade só em 2018–2019 |
 | **IMO** | 1981–2026 | `imo-official.org/results/team/year/<ano>/country/BRA/` | nome, nota, medalha, menção honrosa |
 | **Internacionais pela OBM** | vários | `www.obm.org.br/resultados-…/` | nome, cidade/UF e prêmio: Ibero (OIM), Cone Sul, EGMO, APMO, IMC, PAGMO, OMCPLP, IGO, IMSC, OIMU, CIIM, Olimpíada de Maio, OMOP e Concurso Galois-Noether |
+| **TM²** (Torneio Meninas na Matemática) | 2019, 2021–2026 | `www.tm2.org.br/premiacao/` | nome, cidade/UF, nível, pontos e prêmio |
+| **Jacob Palis Júnior** (CJP) | 2022–2026 | `www.obm.org.br/premiados-da-competicao-jacob-palis-…/` (2022 em PDF) | nome, cidade/UF, nível, pontos e prêmio |
+| **Elon Lages Lima** (CEL, universitária) | 2021 (duas edições) a 2026 | `www.obm.org.br/premiados-da-competicao-elon-lages-lima-…/` | nome, cidade/UF (menos em 2021), pontos e prêmio |
 | **EGOI** (meninas, informática) | 2021–2026 | `stats.egoi.org/countries/BRA/results/` | nome, nota e medalha (lida pela cor da linha) |
 | **IOAI** (inteligência artificial) | 2025–2026 | `ioai-official.org/…/results-<ano>/` | nome, nota, medalha e menção honrosa |
 
-Os PDFs (OBQ, OMIF, Itabirana) são lidos pela **posição de cada texto na página** (`coletores/pdf.py`),
+Os PDFs (OBQ, OMIF, Itabirana, Jacob Palis 2022) são lidos pela **posição de cada texto na página** (`coletores/pdf.py`),
 porque a ordem do texto extraído nem sempre é a ordem visual: rótulos de faixa (OURO, PRATA…) saem fora do
 lugar, colunas vêm grudadas e nomes de escola quebram de linha. Cada coletor documenta as armadilhas do
 seu formato no início do arquivo.
@@ -142,7 +145,7 @@ O aluno é identificado por **nome (sem acento) + estado**: o id `MARIA SOUZA LI
   se o nome é raro e as últimas premiações são universitárias). Aí o nome é dividido por cidade (e por escola, ou pelos
   intervalos de 8 anos ou mais sem premiação): a maior parte fica com `NOME|UF` e as outras ganham a cidade
   no id (`LUCAS ANTONIO SILVA|MG|DIVINOPOLIS`, endereço `/aluno/lucas-antonio-silva-mg-divinopolis`).
-- **Premiações sem estado** (IMO, EGOI, IOAI, Itabirana de 2020 em diante) vão para a pessoa de mesmo nome,
+- **Premiações sem estado** (IMO, EGOI, IOAI, Itabirana de 2020 em diante, Elon Lages Lima de 2021) vão para a pessoa de mesmo nome,
   desde que caibam na carreira dela (até 12 anos):
   - em olimpíada de alto nível (OBM e internacionais), quando só existe uma pessoa com aquele nome;
   - nas demais, só quando o nome é raro **ou** quando a pessoa de mesmo nome foi premiada **na mesma
@@ -192,7 +195,7 @@ Nem toda lista traz escola, cidade e estado:
 | Situação | Olimpíadas | Como é tratada |
 |---|---|---|
 | Escola, cidade e estado | OBMEP, OBI, Itabirana 2018–2019 | chave completa e página de escola normal |
-| Sem escola | OBM, IMO e internacionais | a premiação não conta para nenhuma escola (conta para o aluno, a cidade e o estado, quando há) |
+| Sem escola | OBM, TM², Jacob Palis, Elon Lages Lima, IMO e internacionais | a premiação não conta para nenhuma escola (conta para o aluno, a cidade e o estado, quando há) |
 | Escola e estado, sem cidade | OBQ, OMIF, parte da IMC | o site procura a cidade (abaixo); se não achar, a escola fica com estado e sem cidade |
 | Escola sem estado | Itabirana 2020–2026 | não cria página de escola: o mesmo nome em estados diferentes é outra escola. O nome continua na premiação e na busca, sem link. Se o aluno for identificado, a premiação herda o estado dele |
 
@@ -223,7 +226,7 @@ escola que muda de nome continua levando à página nova.
 As listas oficiais não informam o sexo, e adivinhar pelo nome erra. Por isso o filtro "Meninas"
 (`sexo=F` na API) inclui só quem **certamente** é menina (`dominio/sexo.py`):
 
-- premiadas em olimpíada exclusiva para meninas: **EGMO**, **PAGMO** e **EGOI**;
+- premiadas em olimpíada exclusiva para meninas: **EGMO**, **PAGMO**, **EGOI** e **TM²**;
 - premiadas na etapa **"Elas em Destaque"** da Olimpíada Itabirana (medalha ou menção honrosa da etapa);
 - alunas que pediram para entrar (lista `MENINAS_CONFIRMADAS`).
 
@@ -258,7 +261,7 @@ escolha vale para rankings, mapa, perfis e níveis.
 |---|---|---|
 | IMPA · todos os níveis | `impa` (padrão) | Tabela do IMPA Tech aplicada às medalhas de qualquer nível das olimpíadas que o edital aceita |
 | IMPA oficial | `impa3` | Exatamente o que o [edital do IMPA Tech 2027, item 6.1](https://impatech.edu.br/wp-content/uploads/2026/10/Edital-IMPA_Tech_RJ-NE_2027_vs-1.0_-aprovada_site.pdf) aceita |
-| Medalhas (nossa versão) | `site` | Escala própria por dificuldade (abaixo); vale para todas as 23 olimpíadas |
+| Medalhas (nossa versão) | `site` | Escala própria por dificuldade (abaixo); vale para todas as 26 olimpíadas |
 
 Tabela do edital do IMPA Tech 2027 (igual à de 2026):
 
@@ -281,7 +284,7 @@ conferidas ao importar o módulo):
 |---|---|---|---|---|---|
 | Entrada | Galois-Noether | 20 | 12 | 6 | 2 |
 | Regional | Itabirana ("Elas em Destaque" vale bronze) | 80 | 48 | 24 | 8 |
-| OBMEP | OBMEP, OBI, OBQ, OMIF, Maio, OMOP | 100 | 60 | 30 | 10 |
+| OBMEP | OBMEP, OBI, OBQ, OMIF, Maio, OMOP, TM², Jacob Palis, Elon Lages Lima | 100 | 60 | 30 | 10 |
 | OBM | OBM, OMCPLP, IGO, IMSC, OIMU, CIIM | 200 | 150 | 110 | 40 |
 | Cone Sul | Cone Sul, PAGMO | 260 | 190 | 140 | 100 |
 | Ibero | Ibero, EGMO, APMO, IMC, EGOI, IOAI | 320 | 240 | 170 | 120 |

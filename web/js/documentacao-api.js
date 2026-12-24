@@ -153,7 +153,7 @@ const FILTROS = [
   P("nivel", "lista", "Um ou mais níveis. Ex.: 3 ou 1,2,3,Universitário"),
   P("ano · ano_de · ano_ate", "inteiro", "Ano exato ou intervalo"),
   P("rede", "texto", "publica ou privada (OBMEP, OMIF e Itabirana; as outras listas não informam)"),
-  P("sexo", "texto", "F: só alunas premiadas na EGMO, PAGMO, EGOI ou na etapa Elas em Destaque da Itabirana (com todas as premiações delas)"),
+  P("sexo", "texto", "F: só alunas premiadas na EGMO, PAGMO, EGOI, TM² ou na etapa Elas em Destaque da Itabirana (com todas as premiações delas)"),
 ];
 FILTROS.forEach(f => (f.comum = true));  // marcados para a referência mostrar "aceita os filtros comuns"
 const OFFSET = P("offset", "inteiro", "Quantos itens pular (paginação)");
