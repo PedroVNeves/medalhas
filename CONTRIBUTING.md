@@ -70,7 +70,7 @@ Ajuda muito incluir:
 ```bash
 git clone https://github.com/<seu-usuario>/medalhas.git   # o seu fork
 cd medalhas
-pip install -r requirements.txt pypdf   # opcionais: imagens de compartilhamento e PDFs de 4 olimpíadas
+pip install -r requirements.txt pypdf   # opcionais: imagens de compartilhamento e PDFs de 5 olimpíadas
 python build_db.py --sem-mencoes-obmep  # base de desenvolvimento: ~1,5 min, pouca memória
 python server.py                        # http://localhost:8000
 ```
