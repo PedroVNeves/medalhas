@@ -162,6 +162,27 @@ NOMES_ATUAIS: dict[tuple[str, str], str] = {
     ("JAGUARA DO SUL", "SC"): "Jaraguá do Sul",
     ("LIMONEIRO DE ANADIA", "AL"): "Limoeiro de Anadia",
     ("PASTOS BRONS", "MA"): "Pastos Bons",
+    # e nas da OMM; a cidade certa é a da mesma escola nas outras listas
+    ("BEO HORIZONTE", "MG"): "Belo Horizonte",
+    ("CACHEIRA DE MINAS", "MG"): "Cachoeira de Minas",
+    ("CANOA", "MG"): "Canaã",
+    ("CARMO DO PARNAIBA", "MG"): "Carmo do Paranaíba",
+    ("CIDADE NOVA", "MG"): "Belo Horizonte",   # bairro
+    ("DORES DE TURVO", "MG"): "Dores do Turvo",
+    ("INHOPIM", "MG"): "Inhapim",
+    ("ITAIATUBA", "MG"): "Ituiutaba",
+    ("ITUIUTUBA", "MG"): "Ituiutaba",
+    ("LEMOS", "MG"): "Passos",
+    ("MACHADO MINEIRO", "MG"): "Águas Vermelhas",   # distrito
+    ("MUZOMBINHO", "MG"): "Muzambinho",
+    ("PASSATEMPO", "MG"): "Passa Tempo",
+    ("SANTA RITA DE SAPUCAI", "MG"): "Santa Rita do Sapucaí",
+    ("SAO GONCALO DE SAPUCAI", "MG"): "São Gonçalo do Sapucaí",
+    ("SAO JOAO DE NEPOMUCENO", "MG"): "São João Nepomuceno",
+    ("SAO LORENCO", "MG"): "São Lourenço",
+    ("VARGINA", "MG"): "Varginha",
+    ("VESPACIANO", "MG"): "Vespasiano",
+    ("VISCONDE DE RIO BRANCO", "MG"): "Visconde do Rio Branco",
 }
 
 

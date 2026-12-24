@@ -48,6 +48,7 @@ class TestTexto(unittest.TestCase):
         self.assertEqual(municipios.municipio_atual("Taguatinga", "DF"), "Brasília")
         self.assertEqual(municipios.municipio_atual("Embu", "PR"), "Embu")      # a troca vale só no estado dela
         self.assertEqual(municipios.municipio_atual("Natal", "RN"), "Natal")
+        self.assertEqual(municipios.municipio_atual("Santa Rita de Sapucaí", "MG"), "Santa Rita do Sapucaí")
         self.assertIsNone(municipios.municipio_atual(None, "SP"))
         self.assertEqual(municipios.municipio_atual("Embu", None), "Embu")
 
@@ -693,6 +694,8 @@ class TestRevisao(unittest.TestCase):
                 self.assertLess(tabela["Menção Honrosa"], tabela["Bronze"])
         self.assertEqual(pontuacao.pontos_site("OBI", "Menção Honrosa"), 10)
         self.assertEqual(pontuacao.pontos_site("OITM", "Menção Honrosa"), 8)
+        self.assertEqual([pontuacao.pontos_site("OMM", m) for m in ("Ouro", "Prata", "Bronze", "Menção Honrosa")],
+                         [80, 48, 24, 8])
         self.assertEqual(pontuacao.pontos_site("OITM", "Elas em Destaque"), pontuacao.pontos_site("OITM", "Bronze"))
         self.assertEqual(pontuacao.pontos_impa("OBI", "Menção Honrosa"), 0)   # a tabela do edital não muda
 

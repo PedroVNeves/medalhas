@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from medalhas.adaptadores import coletores
-from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, letras, obi, obm, obmep, obq, omif
+from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, letras, obi, obm, obmep, obq, omif, omm
 from medalhas.adaptadores.http import limites
 from medalhas.adaptadores.http.api_v1 import ParametroInvalido, parametros
 from medalhas.adaptadores.sqlite import conexao
@@ -319,6 +319,116 @@ class TestLetrasDesenhadas(unittest.TestCase):
                     if a != b:
                         distancia = max(abs(p - q) for p, q in zip(forma_a, forma_b))
                         self.assertGreater(distancia, 2 * letras.TOLERANCIA, (comandos, a, b))
+
+
+def link_do_drive(arquivo, rotulo):
+    return f'<a class="x" href="https://drive.google.com/file/d/{arquivo}/view?usp=sharing">{rotulo}</a>'
+
+
+class TestOMM(unittest.TestCase):
+    """Olimpíada Mineira de Matemática: índice, um caso por formato de lista e a coleta. Nomes fictícios."""
+
+    ACERVO = ('<a href="/view/omm-rmm/omm/omm-2026">OMM 2026</a><p><b>2</b><b> 02</b><b>5</b></p>Regulamento: Provas : '
+              + link_do_drive("prova25", "N1") + "Premiados: " + link_do_drive("n1_25", "N1")
+              + link_do_drive("n2-25", "N2") + "<p>2 019</p> 1ª fase: " + link_do_drive("gab19", "Gabarito")
+              + "Premiados: " + link_do_drive("med19", "medalhas") + " e " + link_do_drive("men19", "menções")
+              + "<p>2 0 07</p>1ª fase: " + link_do_drive("p07", "N1") + "Premiados: medalhas e menções"
+              + "<p>2 0 04</p>F ase única: " + link_do_drive("p04", "N1") + "Premiados: medalhas e menções")
+
+    def ler(self, *linhas):
+        return [(r["nome"], r["escola"], r["cidade"], r["nivel"], r["faixa"], r["exclusiva"])
+                for r in omm.ler_pdf(list(linhas))]
+
+    def test_acervo_so_com_as_listas_de_premiados(self):
+        self.assertEqual(omm.edicoes_do_acervo(self.ACERVO), {2025: ["n1_25", "n2-25"], 2019: ["med19", "men19"]})
+
+    def test_edicao_corrente_vem_da_pagina_dela_ate_entrar_no_acervo(self):
+        corrente = ("P rovas " + link_do_drive("prova26", "N1") + "P remiados Premiados e indicados: "
+                    + link_do_drive("n1_26", "N1"))
+        for pagina, esperado in ((corrente, ["n1_26"]), ("Provas " + link_do_drive("prova26", "N1"), None)):
+            with mock.patch.object(omm, "baixar", lambda url, **_: self.ACERVO if url == omm.ACERVO else pagina):
+                self.assertEqual(omm.edicoes().get(2026), esperado)
+        no_acervo = self.ACERVO.replace("omm-2026", "omm-2025")
+        with mock.patch.object(omm, "baixar", lambda url, **_: no_acervo if url == omm.ACERVO else corrente):
+            self.assertEqual(omm.edicoes()[2025], ["n1_25", "n2-25"])
+
+    def test_acervo_sem_nenhuma_lista_falha(self):
+        with mock.patch.object(omm, "baixar", lambda url, **_: "Premiados"), self.assertRaises(LookupError):
+            omm.edicoes()
+
+    def test_niveis_em_romanos_e_faixa_em_titulo(self):
+        self.assertEqual(self.ler(
+            [(36, "25/07/2024, 16:59"), (300, "Lista.html")], [(36, "Nível III")], [(36, "Medalha de Ouro")],
+            [(36, "Zena Quaresma"), (232, "Colégio Um"), (433.4, "Betim")],
+            [(36, "Menção Honrosa")], [(36.4, "Beto Prado"), (232, "Colégio Dois"), (433, "Araxá")],
+            [(36, "Caio Lume"), (232, "Colégio Três")], [(36, "Nível I")], [(36, "Medalha de Prata")],
+            [(36, "Davi Sol"), (232, "Colégio Um"), (433, "Betim")],
+            [(36, "file:///C:/x/Lista.html"), (560, "1/4")]), [
+                ("Zena Quaresma", "Colégio Um", "Betim", "3", "Ouro", False),
+                ("Beto Prado", "Colégio Dois", "Araxá", "3", "Menção Honrosa", False),
+                ("Caio Lume", "Colégio Três", None, "3", "Menção Honrosa", False),
+                ("Davi Sol", "Colégio Um", "Betim", "1", "Prata", False)])
+
+    def test_palavras_partidas_nos_acentos(self):
+        self.assertEqual(self.ler(
+            [(257, "N"), (267, "í"), (272, "vel\xa0II")], [(49, "Ouro")],
+            [(49, "C"), (56, "é"), (62, "sar\xa0Lume\xa0Magalha s"), (150, "ẽ"), (200, "E.\xa0E.\xa0Jos"), (278, "é"),
+             (284, "Eug"), (305, "ê"), (310, "nio"), (371, "Vi"), (380, "ç"), (385, "osa")],
+            [(49, "Prata")], [(49, "Zena\xa0\xa0Quaresma"), (200, "CAP"), (371, "Betim")],
+            [(405, "Page"), (431, "1")]), [
+                ("César Lume Magalhães", "E. E. José Eugênio", "Viçosa", "2", "Ouro", False),
+                ("Zena Quaresma", "CAP", "Betim", "2", "Prata", False)])
+
+    def test_mencoes_em_pdf_proprio_com_escola_em_duas_linhas(self):
+        titulo = [(132, "Menções Honrosas OMM 2016")]
+        self.assertEqual(self.ler(
+            titulo, [(261, "Nível 1")], [(60, "Zena Quaresma"), (232, "Colégio Um"), (433, "Betim")],
+            [(60, "Beto Prado"), (433, "Timóteo")], titulo, [(261, "Nível 2")],
+            [(231, "Escola Estadual Prof. Fulano")], [(60, "Caio Lume"), (231, "de Tal"), (433, "Araxá")],
+            [(60, "Davi Sol"), (232, "Colégio Um"), (433, "Betim")]), [
+                ("Zena Quaresma", "Colégio Um", "Betim", "1", "Menção Honrosa", False),
+                ("Beto Prado", None, "Timóteo", "1", "Menção Honrosa", False),
+                ("Caio Lume", "Escola Estadual Prof. Fulano de Tal", "Araxá", "2", "Menção Honrosa", False),
+                ("Davi Sol", "Colégio Um", "Betim", "2", "Menção Honrosa", False)])
+
+    def test_premiacao_exclusiva_e_classificados_de_fora(self):
+        cabecalho = [(52, "Nome"), (197, "Escola/Colégio"), (388, "Cidade"), (472, "Premiação")]
+        self.assertEqual(self.ler(
+            [(69, "Premiados da OMM 2026 - Nível 3")], [(246, "Premiação geral")], cabecalho,
+            [(52, "Zena Quaresma"), (197, "Colégio Um"), (388, "Betim"), (472, "Ouro")],
+            [(52, "Beto Prado"), (197, "Colégio Um"), (388, "Betim"), (472, "Menção Honrosa")], [(567, "1")],
+            [(116, "Premiação exclusiva para escolas municipais e estaduais")], cabecalho,
+            [(52, "Caio Lume"), (197, "EE Dois"), (388, "Araxá"), (472, "Prata")],
+            [(192, "Classificadas para o TM² 2026")], cabecalho,
+            [(52, "Zena Quaresma"), (197, "Colégio Um"), (388, "Betim"), (472, "OMM 2026")]), [
+                ("Zena Quaresma", "Colégio Um", "Betim", "3", "Ouro", False),
+                ("Beto Prado", "Colégio Um", "Betim", "3", "Menção Honrosa", False),
+                ("Caio Lume", "EE Dois", "Araxá", "3", "Prata", True)])
+
+    def coletar(self, linhas):
+        with mock.patch.object(omm, "edicoes", lambda: {2026: ["abc"]}), \
+                mock.patch.object(omm, "baixar_bytes", lambda url: b"%PDF-"), \
+                mock.patch.object(omm, "_linhas", linhas):
+            return omm.coletar(log=lambda m: None)
+
+    def test_coleta_diz_quando_a_premiacao_e_a_exclusiva(self):
+        def tabela(titulo, nome):
+            return [[(1, titulo)], [(52, nome), (197, "EE Dois"), (388, "Araxá"), (472, "Prata")]]
+        ps = self.coletar(lambda _: [[(1, "Nível 1")], *tabela("Premiação geral", "Zena Quaresma"),
+                                     *tabela("Premiação exclusiva para escolas", "Caio Lume")])
+        self.assertEqual([(p["nome"], p["premio"], p["medalha"], p["uf"], p["fonte"]) for p in ps], [
+            ("Zena Quaresma", "Prata", "Prata", "MG", "https://drive.google.com/file/d/abc/view"),
+            ("Caio Lume", "Prata (escolas municipais e estaduais)", "Prata", "MG",
+             "https://drive.google.com/file/d/abc/view")])
+
+    def test_lista_sem_premiados_ou_com_letra_desconhecida_interrompe(self):
+        with self.assertRaisesRegex(LookupError, "2026"):
+            self.coletar(lambda _: [[(1, "Nível 1")]])
+
+        def rabisco(_):
+            raise letras.LetraDesconhecida("desenho")
+        with self.assertRaisesRegex(letras.LetraDesconhecida, "OMM 2026"):
+            self.coletar(rabisco)
 
 
 class TestCompeticoesDaAOBM(unittest.TestCase):

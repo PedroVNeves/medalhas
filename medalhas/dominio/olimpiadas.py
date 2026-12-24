@@ -89,6 +89,9 @@ CATALOGO: dict[str, Olimpiada] = {o.sigla: o for o in [
               f"{_OBM}/competicao-jacob-palis-junior-de-matematica/", escala="OBMEP"),
     Olimpiada("CEL", "Competição Elon Lages Lima de Matemática", "Matemática",
               f"{_OBM}/competicao-elon-lages-lima-de-matematica/", escala="OBMEP"),
+    # estadual (só escolas de MG): vale como a Itabirana. A premiação exclusiva para escolas públicas vale igual
+    Olimpiada("OMM", "Olimpíada Mineira de Matemática", "Matemática", "https://sites.google.com/view/omm-rmm",
+              escala="REGIONAL"),
 ]}
 
 
