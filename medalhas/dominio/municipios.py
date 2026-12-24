@@ -151,6 +151,17 @@ NOMES_ATUAIS: dict[tuple[str, str], str] = {
     ("SAO CRISTOVAO SERGIPE", "SE"): "São Cristóvão",
     ("U DOS PALMARES", "AL"): "União dos Palmares",
     ("PORTO TROMBETAS", "PA"): "Oriximiná",   # distrito de Oriximiná
+    # as mesmas coisas nas listas da Jacob Palis, da Elon Lages Lima e do TM²
+    ("SAO BERNARDO", "SP"): "São Bernardo do Campo",
+    ("GUARUHOS", "SP"): "Guarulhos",
+    ("JUNDIA I", "SP"): "Jundiaí",
+    ("BONFIM PAULISTA", "SP"): "Ribeirão Preto",   # distrito de Ribeirão Preto
+    ("BELO HORIZANTE", "MG"): "Belo Horizonte",
+    ("FORALEZA", "CE"): "Fortaleza",
+    ("FOZ DE IGUACU", "PR"): "Foz do Iguaçu",
+    ("JAGUARA DO SUL", "SC"): "Jaraguá do Sul",
+    ("LIMONEIRO DE ANADIA", "AL"): "Limoeiro de Anadia",
+    ("PASTOS BRONS", "MA"): "Pastos Bons",
 }
 
 

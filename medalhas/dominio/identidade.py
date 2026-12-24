@@ -29,6 +29,7 @@ from .premiacao import MENCAO, Premiacao
 from .texto import normalizar
 
 MAX_ANOS_CARREIRA = 12              # do 6º ano do fundamental ao fim da faculdade
+MAX_ANOS_ATE_A_UNIVERSIDADE = 16    # o mesmo, para nome raro com premiação universitária no fim (_cabe_na_carreira)
 MAX_ANOS_SEM_PREMIO = 8             # intervalo sem premiação que, numa carreira longa demais, separa duas pessoas
 # O mesmo nível da OBMEP mais anos depois que isto é outra pessoa. Os níveis 1 e 2 cobrem 2 séries cada. O nível 3
 # cobre o ensino médio, que dura 4 anos nas escolas técnicas (IFs, Liberato, ETEs), e há quem recomece o médio ao
@@ -149,6 +150,13 @@ def _estimador_de_homonimos(nomes: Iterable[str]):
             esperado *= frequencia.get(palavra, 1) / total
         return esperado
     return homonimos_esperados
+
+
+def _estimador_de_nome_raro(premiacoes: Iterable[Premiacao]):
+    """Função nome normalizado -> o nome é raro (menos de LIMITE_HOMONIMOS pessoas esperadas)? As premiações de massa
+    não contam, como em _atribuir."""
+    homonimos_esperados = _estimador_de_homonimos(normalizar(p["nome"]) for p in premiacoes if not de_massa(p))
+    return lambda nome: homonimos_esperados(nome) < LIMITE_HOMONIMOS
 
 
 def _pode_usar_o_nome(p: Premiacao, homonimos_esperados) -> bool:
@@ -280,11 +288,37 @@ def _niveis_possiveis(registros: list[Premiacao]) -> bool:
     return not (_nivel_regride(registros) or _nivel_parado(registros) or _nivel_demora(registros))
 
 
-def _cabe_numa_pessoa(registros: list[Premiacao]) -> bool:
-    """As premiações podem ser de uma pessoa só: cabem numa carreira escolar, sem a mesma edição em dois lugares,
-    com os níveis da OBMEP numa ordem possível (_niveis_possiveis)."""
+def _universitaria(p: Premiacao) -> bool:
+    return "Universitário" in (p.get("nivel") or "")
+
+
+def _cabe_na_carreira(registros: list[Premiacao], nome_raro: bool = False) -> bool:
+    """As premiações cabem em MAX_ANOS_CARREIRA anos; ou, se o nome é raro, em MAX_ANOS_ATE_A_UNIVERSIDADE quando as
+    últimas são universitárias.
+
+    As olimpíadas universitárias aceitam quem está na segunda graduação ou começou mais tarde: o aluno premiado na
+    OBMEP de 2008 a 2011 e na Elon Lages Lima em 2021 é um só. Como o prazo maior também dá lugar a homônimos, ele
+    exige que todas as premiações da escola venham antes das universitárias, caibam em MAX_ANOS_CARREIRA e tenham
+    séries coerentes, com a Iniciação da OBI (só até o 9º ano) na conta."""
     anos = [p["ano"] for p in registros]
-    if max(anos) - min(anos) > MAX_ANOS_CARREIRA or not _niveis_possiveis(registros):
+    total = max(anos) - min(anos)
+    if total <= MAX_ANOS_CARREIRA:
+        return True
+    if not nome_raro or total > MAX_ANOS_ATE_A_UNIVERSIDADE:
+        return False
+    universitarias = [p["ano"] for p in registros if _universitaria(p)]
+    escolares = [p for p in registros if not _universitaria(p)]
+    if not universitarias or not escolares:
+        return False
+    anos = [p["ano"] for p in escolares]
+    return (max(anos) - min(anos) <= MAX_ANOS_CARREIRA and max(anos) <= min(universitarias)
+            and _series_coerentes(escolares, com_iniciacao=True))
+
+
+def _cabe_numa_pessoa(registros: list[Premiacao], nome_raro: bool = False) -> bool:
+    """As premiações podem ser de uma pessoa só: cabem numa carreira (_cabe_na_carreira), sem a mesma edição em dois
+    lugares, com os níveis da OBMEP numa ordem possível (_niveis_possiveis)."""
+    if not _cabe_na_carreira(registros, nome_raro) or not _niveis_possiveis(registros):
         return False
     return not any(_mesma_edicao_em_lugares_diferentes(a, b) for i, a in enumerate(registros) for b in registros[:i])
 
@@ -303,10 +337,10 @@ def _separar_por(registros: list[Premiacao], chave) -> list[list[Premiacao]]:
     return list(grupos.values())
 
 
-def _separar_no_tempo(registros: list[Premiacao]) -> list[list[Premiacao]]:
+def _separar_no_tempo(registros: list[Premiacao], nome_raro: bool = False) -> list[list[Premiacao]]:
     """Uma carreira longa demais é cortada nos intervalos de MAX_ANOS_SEM_PREMIO anos ou mais sem premiação."""
     ordenados = sorted(registros, key=lambda p: p["ano"])
-    if ordenados[-1]["ano"] - ordenados[0]["ano"] <= MAX_ANOS_CARREIRA:
+    if _cabe_na_carreira(ordenados, nome_raro):
         return [registros]
     partes = [[ordenados[0]]]
     for p in ordenados[1:]:
@@ -316,7 +350,7 @@ def _separar_no_tempo(registros: list[Premiacao]) -> list[list[Premiacao]]:
     return partes
 
 
-def separar_homonimos(registros: list[Premiacao]) -> list[list[Premiacao]]:
+def separar_homonimos(registros: list[Premiacao], nome_raro: bool = False) -> list[list[Premiacao]]:
     """Divide as premiações de um mesmo nome numa mesma UF quando elas não cabem numa pessoa só
     (ver _cabe_numa_pessoa). A maior parte dos nomes volta inteira, num grupo só.
 
@@ -325,17 +359,17 @@ def separar_homonimos(registros: list[Premiacao]) -> list[list[Premiacao]]:
     cidade) são reunidos, desde que só haja um pedaço com que possam se juntar. O primeiro grupo devolvido é o
     maior: ele fica com o id "NOME|UF" e os outros ganham a cidade no id.
     """
-    if _cabe_numa_pessoa(registros):
+    if _cabe_numa_pessoa(registros, nome_raro):
         return [registros]
     pedacos: list[list[Premiacao]] = []
     for da_cidade in _separar_por(registros, lambda p: normalizar(p.get("municipio"))):
-        por_escola = [da_cidade] if _cabe_numa_pessoa(da_cidade) else _separar_por(da_cidade, _chave_da_escola)
-        for da_escola in por_escola:
-            pedacos += _separar_no_tempo(da_escola)
+        inteira = _cabe_numa_pessoa(da_cidade, nome_raro)
+        for da_escola in [da_cidade] if inteira else _separar_por(da_cidade, _chave_da_escola):
+            pedacos += _separar_no_tempo(da_escola, nome_raro)
     pedacos.sort(key=lambda g: (-len(g), -max(p["ano"] for p in g)))
     pessoas: list[list[Premiacao]] = []
     for pedaco in pedacos:
-        compativeis = [pessoa for pessoa in pessoas if _cabe_numa_pessoa(pessoa + pedaco)]
+        compativeis = [pessoa for pessoa in pessoas if _cabe_numa_pessoa(pessoa + pedaco, nome_raro)]
         if len(compativeis) == 1:
             compativeis[0].extend(pedaco)
         else:
@@ -377,6 +411,7 @@ def anexar_de_massa(massa: list[Premiacao], principais: list[Premiacao]) -> None
     repetir edição, sem o nível regredir); se dois homônimos cabem, só a mesma escola decide, e na dúvida ela não
     entra em nenhum. As que sobram formam pessoas novas, divididas como os homônimos (separar_homonimos); se o
     "NOME|UF" já é de um medalhista, elas levam a cidade no id."""
+    nome_raro = _estimador_de_nome_raro(principais)
     pessoas: dict[str, list[Premiacao]] = {}
     for p in principais:
         pessoas.setdefault(p["aluno_id"], []).append(p)
@@ -394,13 +429,14 @@ def anexar_de_massa(massa: list[Premiacao], principais: list[Premiacao]) -> None
     for (nome, uf), registros in grupos.items():
         # quem não coube é testado de novo enquanto entrar alguém: o nível 2 de 2011 só cabe entre o 1 de 2010 e o 3
         # de 2018 depois que os níveis 3 dos anos do meio entram (_nivel_demora). Quem ficou na dúvida não volta
+        raro = nome_raro(nome)
         duvidas: list[Premiacao] = []
         sobra = sorted(registros, key=lambda p: p["ano"])
         entrou = True
         while sobra and entrou:
             entrou, testar, sobra = False, sobra, []
             for p in testar:
-                cabem = [i for i in por_nome_uf.get((nome, uf), ()) if _cabe_numa_pessoa(pessoas[i] + [p])]
+                cabem = [i for i in por_nome_uf.get((nome, uf), ()) if _cabe_numa_pessoa(pessoas[i] + [p], raro)]
                 na_duvida = len(cabem) > 1
                 if na_duvida:
                     cabem = [i for i in cabem
@@ -412,7 +448,7 @@ def anexar_de_massa(massa: list[Premiacao], principais: list[Premiacao]) -> None
                 else:
                     (duvidas if na_duvida else sobra).append(p)
         sobra = sorted(sobra + duvidas, key=lambda p: p["ano"])
-        for grupo in separar_homonimos(sobra) if sobra else []:
+        for grupo in separar_homonimos(sobra, raro) if sobra else []:
             ident = _novo_id(nome, uf, grupo, usados.setdefault(nome, set()))
             for p in grupo:
                 p["aluno_id"] = ident
@@ -424,8 +460,8 @@ def _atribuir(premiacoes: list[Premiacao]) -> int:
     Por padrão, mesma pessoa = mesmo nome (sem acento) + mesma UF. Como alunos de ponta mudam de estado
     (vão estudar em Fortaleza, por exemplo), o mesmo nome em UFs diferentes é unido quando:
       - não há conflito: o nome premiado na mesma olimpíada e no mesmo ano em duas UFs são homônimos;
-      - as premiações cabem numa carreira escolar (≤ MAX_ANOS_CARREIRA anos), com os níveis da OBMEP numa ordem
-        possível (_niveis_possiveis);
+      - as premiações cabem numa carreira (_cabe_na_carreira), com os níveis da OBMEP numa ordem possível
+        (_niveis_possiveis);
       - o nome é raro: o número esperado de pessoas com esse nome, estimado pela frequência de cada
         palavra entre todos os nomes, fica abaixo de LIMITE_HOMONIMOS.
     Premiações sem UF entram na pessoa quando ela é única (e, fora do alto nível, o nome é raro).
@@ -440,6 +476,7 @@ def _atribuir(premiacoes: list[Premiacao]) -> int:
 
     unidos = 0
     for nome, registros in por_nome.items():
+        raro = homonimos_esperados(nome) < LIMITE_HOMONIMOS
         por_uf: dict[str, list[Premiacao]] = {}
         sem_uf: list[Premiacao] = []
         for p in registros:
@@ -453,16 +490,14 @@ def _atribuir(premiacoes: list[Premiacao]) -> int:
             for uf, ps in por_uf.items():
                 for edicao in {(p["competicao"], p["ano"]) for p in ps}:
                     conflito |= dono.setdefault(edicao, uf) != uf
-            anos = [p["ano"] for p in registros]
-            cabe_na_carreira = max(anos) - min(anos) <= MAX_ANOS_CARREIRA
             limite = LIMITE_HOMONIMOS_ALTO_NIVEL if sum(_alto_nivel(g) for g in grupos) >= 2 else LIMITE_HOMONIMOS
-            possivel = not conflito and cabe_na_carreira and _niveis_possiveis(registros)
+            possivel = not conflito and _cabe_na_carreira(registros, raro) and _niveis_possiveis(registros)
             if possivel and homonimos_esperados(nome) < limite:
                 grupos = [[p for g in grupos for p in g]]
                 unidos += 1
                 reunido = True
         if not reunido:   # quem foi reunido entre estados já passou pelas mesmas checagens
-            grupos = [pessoa for g in grupos for pessoa in separar_homonimos(g)]
+            grupos = [pessoa for g in grupos for pessoa in separar_homonimos(g, raro)]
 
         ids: list[str] = []
         usados: set[str] = set()
@@ -476,8 +511,7 @@ def _atribuir(premiacoes: list[Premiacao]) -> int:
         for p in sem_uf:
             unico = len(ids) == 1 and _pode_usar_o_nome(p, homonimos_esperados)
             # o medalhista da IMO de 1985 não é o aluno de mesmo nome premiado em 2015
-            anos = [q["ano"] for q in grupos[0]] + [p["ano"]] if unico else []
-            cabe_na_carreira = unico and max(anos) - min(anos) <= MAX_ANOS_CARREIRA
+            cabe_na_carreira = unico and _cabe_na_carreira([*grupos[0], p], raro)
             p["aluno_id"] = ids[0] if cabe_na_carreira else f"{nome}|"
     return unidos
 
@@ -499,6 +533,7 @@ MAX_PERFIS_GRAFIA_RARA = 5
 # Séries que cada nível da OBMEP cobre (6º ao 9º ano do fundamental; o médio, que no técnico tem 4 anos) e quantos
 # anos de repetência se toleram entre duas premiações (_series_coerentes)
 SERIES_DO_NIVEL = {"1": (6, 7), "2": (8, 9), "3": (10, 13)}
+SERIES_DA_INICIACAO = (4, 9)   # a modalidade Iniciação da OBI, do nível Júnior ao 2
 FOLGA_DE_REPETENCIA = 1
 
 # Sufixos de parentesco: precisam ser iguais dos dois lados (o pai e o filho têm o mesmo nome sem eles)
@@ -513,6 +548,7 @@ class _Perfil:
     palavras: tuple[str, ...]           # o nome sem partículas, com JR -> JUNIOR (ver _palavras)
     registros: list[Premiacao]
     cidades: dict | None = None         # (UF, cidade) -> anos; calculado na primeira consulta (ver _cidades)
+    raro: bool = False                  # o nome é raro (ver _estimador_de_nome_raro)
 
     @property
     def nome(self) -> str:
@@ -724,7 +760,7 @@ def _par_aceito(x: _Perfil, y: _Perfil, custo: int, raridade) -> tuple | None:
     escola = _mesma_escola_par(x, y)
     if not escola and not _mesma_cidade_perto(x, y):
         return None
-    if _edicao_em_comum(x, y) or not _cabe_numa_pessoa(x.registros + y.registros):
+    if _edicao_em_comum(x, y) or not _cabem_numa_pessoa([x, y]):
         return None
     tem_inicial = any(_encaixe(a, b) == "inicial" for a, b in zip(x.palavras, y.palavras))
     limite = HOMONIMOS_MESMA_ESCOLA if escola else HOMONIMOS_MESMA_CIDADE
@@ -733,16 +769,24 @@ def _par_aceito(x: _Perfil, y: _Perfil, custo: int, raridade) -> tuple | None:
     return (not escola, custo, *sorted((x.ident, y.ident)))
 
 
-def _series_coerentes(registros: list[Premiacao]) -> bool:
+def _cabem_numa_pessoa(perfis: list[_Perfil]) -> bool:
+    """As premiações de todos os perfis cabem numa pessoa só (o prazo maior exige que todos os nomes sejam raros)."""
+    return _cabe_numa_pessoa([p for perfil in perfis for p in perfil.registros], all(p.raro for p in perfis))
+
+
+def _series_coerentes(registros: list[Premiacao], com_iniciacao: bool = False) -> bool:
     """Os níveis da OBMEP acompanham os anos: entre duas premiações, os anos passados cabem entre o menor e o maior
     avanço de série possível (SERIES_DO_NIVEL), com FOLGA_DE_REPETENCIA. Nível 1 em 2014 e nível 2 em 2024 não
-    são a mesma pessoa, embora caibam numa carreira de 12 anos e o nível não regrida."""
-    obmep = sorted({(p["ano"], p["nivel"]) for p in registros
-                    if p["competicao"] == "OBMEP" and p.get("nivel") in SERIES_DO_NIVEL})
-    for i, (antes, nivel_antes) in enumerate(obmep):
-        de, ate = SERIES_DO_NIVEL[nivel_antes]
-        for depois, nivel_depois in obmep[i + 1:]:
-            de2, ate2 = SERIES_DO_NIVEL[nivel_depois]
+    são a mesma pessoa, embora caibam numa carreira de 12 anos e o nível não regrida. com_iniciacao confere também as
+    séries da Iniciação da OBI."""
+    series = {(p["ano"], SERIES_DO_NIVEL[p["nivel"]]) for p in registros
+              if p["competicao"] == "OBMEP" and p.get("nivel") in SERIES_DO_NIVEL}
+    if com_iniciacao:
+        series |= {(p["ano"], SERIES_DA_INICIACAO) for p in registros
+                   if p["competicao"] == "OBI" and (p.get("nivel") or "").startswith("Iniciação")}
+    ordenadas = sorted(series)
+    for i, (antes, (de, ate)) in enumerate(ordenadas):
+        for depois, (de2, ate2) in ordenadas[i + 1:]:
             if not max(0, de2 - ate) <= depois - antes <= ate2 - de + FOLGA_DE_REPETENCIA:
                 return False
     return True
@@ -798,7 +842,7 @@ def _pares_de_uma_letra(perfis: list[_Perfil], frequencia: dict[str, int], rarid
                 if par in aceitos or max(raridade(x.palavras), raridade(y.palavras)) >= HOMONIMOS_MESMA_CIDADE:
                     continue
                 juntas = x.registros + y.registros
-                if _edicao_em_comum(x, y) or not _cabe_numa_pessoa(juntas) or not _series_coerentes(juntas):
+                if _edicao_em_comum(x, y) or not _cabem_numa_pessoa([x, y]) or not _series_coerentes(juntas):
                     continue
                 raros = [p for p, f in ((x, fx), (y, fy)) if f == min(fx, fy)]   # os dois, se empatam
                 aceitos[par] = (x, y, raros)
@@ -903,7 +947,7 @@ def _podem_juntar(a: list[_Perfil], b: list[_Perfil]) -> bool:
     nomes = {p.nome for p in a}
     if any(p.nome in nomes for p in b) or any(_edicao_em_comum(x, y) for x in a for y in b):
         return False
-    return _cabe_numa_pessoa([r for p in a + b for r in p.registros])
+    return _cabem_numa_pessoa(a + b)
 
 
 def _agrupar(arestas: list[tuple[_Perfil, _Perfil, bool]]) -> list[list[_Perfil]]:
@@ -986,6 +1030,9 @@ def juntar_grafias(premiacoes: list[Premiacao], juntas: Mapping[tuple, str] | No
     perfis = list(perfis_por_id.values())
     del perfis_por_id
     try:
+        nome_raro = _estimador_de_nome_raro(premiacoes)
+        for perfil in perfis:
+            perfil.raro = nome_raro(perfil.nome)
         frequencia = _frequencias(perfis)
         prenomes, raridade = _prenomes(perfis), _estimador_de_raridade(perfis, frequencia)
         candidatos = []

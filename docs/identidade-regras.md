@@ -56,7 +56,10 @@ Premiações com o mesmo nome no mesmo estado são divididas em pessoas diferent
   estuda em dois lugares ao mesmo tempo. A OBI na mesma escola é exceção: ela premia modalidades diferentes no
   mesmo ano;
 - a **carreira passa de 12 anos** (do 6º ano do fundamental ao fim da faculdade); a divisão é nos intervalos de
-  8 anos ou mais sem premiação;
+  8 anos ou mais sem premiação. O prazo sobe para **16 anos quando as últimas premiações são universitárias** (OBM
+  universitária, Elon Lages Lima, IMC...): há quem comece a faculdade mais tarde ou faça a segunda. Como esse prazo também
+  dá lugar a homônimos, ele só vale para nome raro, com todas as premiações da escola antes das universitárias, em até 12
+  anos, e com séries coerentes, contando a Iniciação da OBI, que vai até o 9º ano;
 - o **nível da OBMEP regride** (nível 2 num ano e nível 1 depois);
 - o **mesmo nível da OBMEP aparece anos demais depois** (trava nova): mais de 3 anos nos níveis 1 e 2, que cobrem
   2 séries cada; mais de 5 anos no nível 3. O nível 3 tem folga maior porque o ensino médio técnico (IFs,
@@ -77,7 +80,7 @@ ganham a cidade no id (`LUCAS ANTONIO SILVA|MG|DIVINOPOLIS`).
 ## 4. Mesmo nome em estados diferentes; premiações sem estado
 
 - **Estados diferentes** viram uma pessoa só se o nome é raro (o número esperado de homônimos, estimado pela
-  frequência de cada palavra, é baixo), as premiações cabem numa carreira e não há a mesma olimpíada no mesmo
+  frequência de cada palavra, é baixo), as premiações cabem numa carreira (seção 3) e não há a mesma olimpíada no mesmo
   ano nos dois estados. Alunos de ponta mudam de estado para estudar.
 - **Sem estado** (IMO, EGOI, IOAI, Itabirana 2020+): a premiação vai para a pessoa de mesmo nome se ela é
   única (em olimpíada de alto nível) ou se o nome é raro, ou se foi premiada na mesma escola. Senão, vira um

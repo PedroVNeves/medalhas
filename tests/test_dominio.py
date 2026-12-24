@@ -44,6 +44,7 @@ class TestTexto(unittest.TestCase):
     def test_municipio_atual(self):
         self.assertEqual(municipios.municipio_atual("EMBU", "SP"), "Embu das Artes")
         self.assertEqual(municipios.municipio_atual("S. J. dos Campos", "SP"), "São José dos Campos")
+        self.assertEqual(municipios.municipio_atual("Jundia í", "SP"), "Jundiaí")
         self.assertEqual(municipios.municipio_atual("Taguatinga", "DF"), "Brasília")
         self.assertEqual(municipios.municipio_atual("Embu", "PR"), "Embu")      # a troca vale só no estado dela
         self.assertEqual(municipios.municipio_atual("Natal", "RN"), "Natal")
@@ -497,6 +498,58 @@ class TestGrafiasDiferentes(unittest.TestCase):
         ps = [obmep(2014, "1"), obmep(2017, "2", "Penedo"), obmep(2020, "3", "Penedo")]
         identidade.atribuir_alunos(ps)
         self.assertEqual(len({p["aluno_id"] for p in ps}), 1)
+
+    def donos_ate_a_universidade(self, *premios, nome="Zoraide Quintanilha Bragança", comuns=()):
+        """Quantas pessoas saem de premiações (competição, ano, nível, UF, cidade) com o mesmo nome."""
+        ps = [em(nome, ano, "", municipio, uf, competicao, nivel=nivel)
+              for competicao, ano, nivel, uf, municipio in premios]
+        identidade.atribuir_alunos(ps + [em(n, 2015, "EE", "Natal", "RN", nivel="1") for n in comuns] + [*POVO])
+        return len({p["aluno_id"] for p in ps})
+
+    def test_nome_raro_tem_prazo_maior_ate_a_premiacao_universitaria(self):
+        donos = self.donos_ate_a_universidade
+        escola = [("OBMEP", 2008, "2", "PB", "Cuité"), ("OBMEP", 2011, "3", "PB", "Cuité")]
+        elon = ("CEL", 2021, "Universitário", "PB", None)
+        self.assertEqual(donos(*escola, elon), 1)                                               # 13 anos
+        self.assertEqual(donos(*escola, ("CEL", 2024, "Universitário", "PB", "Cuité")), 1)      # 16 anos
+        self.assertEqual(donos(*escola, ("CEL", 2024, "Universitário", "SP", "Campinas")), 1)   # mudou de estado
+        self.assertEqual(donos(*escola, ("CEL", 2021, "Universitário", None, None)), 1)         # lista sem estado
+        # a menção da OBMEP, que entra depois das outras premiações, tem o mesmo prazo
+        ps = [{**em("Zoraide Quintanilha Bragança", 2008, "EE Alfa", "Cuité", "PB", nivel="2"), "medalha": MENCAO},
+              em("Zoraide Quintanilha Bragança", 2022, None, "Cuité", "PB", "CEL", nivel="Universitário")]
+        identidade.atribuir_alunos(ps + [*POVO])
+        self.assertEqual(ps[0]["aluno_id"], ps[1]["aluno_id"])
+
+    def test_prazo_maior_ate_a_universidade_nao_junta_homonimos(self):
+        donos = self.donos_ate_a_universidade
+        escola = [("OBMEP", 2008, "2", "PB", "Cuité"), ("OBMEP", 2011, "3", "PB", "Cuité")]
+        self.assertEqual(donos(*escola, ("CEL", 2025, "Universitário", "PB", "Cuité")), 2)     # 17 anos
+        self.assertEqual(donos(*escola, ("OBQ", 2021, "Modalidade A", "PB", "Cuité")), 2)      # não é universitária
+        # premiação de escola depois da universitária
+        self.assertEqual(donos(("OBMEP", 2008, "3", "PB", "Cuité"), ("CEL", 2021, "Universitário", "PB", "Cuité"),
+                               ("OBQ", 2022, "Modalidade A", "PB", "Cuité")), 2)
+        # nível 2 da OBMEP em 2007 e Iniciação da OBI (até o 9º ano) em 2011: não é a mesma pessoa
+        self.assertGreater(donos(("OBMEP", 2007, "2", "SP", "Americana"),
+                                 ("OBI", 2011, "Iniciação Nível 2", "CE", "Fortaleza"),
+                                 ("OBM", 2021, "Universitário", "CE", "Fortaleza")), 1)
+        # nome comum, no mesmo estado: o prazo continua o de 12 anos
+        nomes = [f"Rafael Silva {i}" for i in range(60)]
+        comum = [("OBMEP", 2009, "3", "PE", "Petrolina"), ("CEL", 2024, "Universitário", "PE", "Camaragibe")]
+        self.assertEqual(donos(*comum, nome="Rafael Silva", comuns=nomes), 2)
+        self.assertEqual(donos(*comum), 1)
+
+    def test_grafias_diferentes_no_prazo_maior_ate_a_universidade(self):
+        def perfis(ultimo_ano):
+            ps = [em("Zoraide Quintanilha Bragança", 2010, None, "Cuité", "PB", nivel="1"),
+                  em("Zoraide Quintanilha Bragança", 2016, None, "Cuité", "PB", nivel="3"),
+                  em("Zoraide Q Bragança", ultimo_ano, None, "Cuité", "PB", "CEL", nivel="Universitário"),
+                  em("Zoraide Q Bragança", 2018, None, "Cuité", "PB", "CEL", nivel="Universitário")]
+            todas = ps + [dict(p) for p in POVO]
+            identidade.atribuir_alunos(todas)
+            identidade.juntar_grafias(todas)
+            return len({p["aluno_id"] for p in ps})
+        self.assertEqual(perfis(2025), 1)
+        self.assertEqual(perfis(2027), 2)
 
     def test_mencao_que_so_cabe_depois_das_dos_anos_do_meio(self):
         def obmep(ano, nivel, medalha):

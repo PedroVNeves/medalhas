@@ -138,7 +138,8 @@ O aluno é identificado por **nome (sem acento) + estado**: o id `MARIA SOUZA LI
 - **Mesmo nome no mesmo estado** é uma pessoa só, a menos que as premiações não caibam numa pessoa: a mesma
   olimpíada no mesmo ano em duas cidades (ou em duas escolas da mesma cidade), o nível da OBMEP regredindo
   com os anos, o mesmo nível da OBMEP anos demais depois (mais de 3 anos nos níveis 1 e 2, mais de 5 no nível 3,
-  que no ensino técnico dura 4 anos), ou uma carreira de mais de 12 anos. Aí o nome é dividido por cidade (e por escola, ou pelos
+  que no ensino técnico dura 4 anos), ou uma carreira de mais de 12 anos (16,
+  se o nome é raro e as últimas premiações são universitárias). Aí o nome é dividido por cidade (e por escola, ou pelos
   intervalos de 8 anos ou mais sem premiação): a maior parte fica com `NOME|UF` e as outras ganham a cidade
   no id (`LUCAS ANTONIO SILVA|MG|DIVINOPOLIS`, endereço `/aluno/lucas-antonio-silva-mg-divinopolis`).
 - **Premiações sem estado** (IMO, EGOI, IOAI, Itabirana de 2020 em diante) vão para a pessoa de mesmo nome,
