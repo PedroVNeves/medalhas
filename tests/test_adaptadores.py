@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from medalhas.adaptadores import coletores
-from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, obi, obm, obmep, obq, omif
+from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, letras, obi, obm, obmep, obq, omif
 from medalhas.adaptadores.http import limites
 from medalhas.adaptadores.http.api_v1 import ParametroInvalido, parametros
 from medalhas.adaptadores.sqlite import conexao
@@ -258,6 +258,67 @@ class TestColetores(unittest.TestCase):
         self.assertEqual(ioai.ler_resultados(pagina), [
             {"nome": "Miguel Vale", "medalha": "Prata", "pontos": "171,1"},
             {"nome": "Rafa Lima", "medalha": "Menção Honrosa", "pontos": "18"}])
+
+
+def desenhar(*celulas, altura=800.0):
+    """Operações de um PDF em que cada (x, y do topo, texto) está desenhado com os contornos de letras.json."""
+    modelos = {}
+    for comandos, lista in letras._tabela().items():
+        for texto, forma in lista:
+            modelos.setdefault(texto, (comandos, forma))
+    operacoes = []
+    for x, y, texto in celulas:
+        for letra in texto:
+            if letra == " ":
+                x += 2.4
+                continue
+            comandos, forma = modelos[letra if letra not in "Il" else letras._BARRA]
+            pontos = [(a / 10, b / 10) for a, b in zip(forma[::2], forma[1::2])]
+            operacoes += [([], b"q"), ([1, 0, 0, 1, x, altura - y], b"cm")]
+            operacoes += [([0, 0, 0, 0, a, -b] if c == "c" else [a, -b], c.encode())
+                          for c, (a, b) in zip(comandos, pontos)]
+            operacoes += [([], b"h"), ([], b"f"), ([], b"Q")]
+            x += max(a for a, _ in pontos) + 0.6
+    return operacoes
+
+
+class TestLetrasDesenhadas(unittest.TestCase):
+    """O leitor de PDFs em que cada letra é um desenho (coletores.letras)."""
+
+    def linhas(self, *celulas):
+        return [[t for _, t in itens] for _, itens in letras.montar_linhas(letras.trechos(desenhar(*celulas), 800.0))]
+
+    def test_le_linhas_palavras_e_colunas(self):
+        self.assertEqual(self.linhas((50, 100, "Zena Quaresma"), (250, 100, "Rua Nova"), (50, 130, "Beto Prado")),
+                         [["Zena Quaresma", "Rua Nova"], ["Beto Prado"]])
+
+    def test_i_maiusculo_e_l_minusculo_tem_o_mesmo_desenho(self):
+        for texto in ("Iara Leal", "XIX", "III", "SESI/SENAI", "Coluni", "Bela Ilha", "Wellen"):
+            with self.subTest(texto=texto):
+                self.assertEqual(self.linhas((50, 100, texto)), [[texto]])
+
+    def test_letra_fora_da_tabela_levanta_erro_em_vez_de_adivinhar(self):
+        rabisco = [([0, 0], b"m"), ([5, 1], b"l"), ([1, 4], b"l"), ([6, 6], b"l"), ([0, 7], b"l"), ([], b"f")]
+        with self.assertRaises(letras.LetraDesconhecida):
+            letras.trechos(rabisco, 800.0)
+        esticada = [([1.5, 0, 0, 1, *a[4:]], o) if o == b"cm" else (a, o) for a, o in desenhar((50, 100, "N"))]
+        with self.assertRaises(letras.LetraDesconhecida):
+            letras.trechos(esticada, 800.0)
+
+    def test_borda_de_tabela_e_fundo_de_celula_nao_sao_letras(self):
+        def caixa(x, y, largura, altura):
+            return [([x, y], b"m"), ([x + largura, y], b"l"), ([x + largura, y - altura], b"l"),
+                    ([x, y - altura], b"l"), ([], b"h"), ([], b"f")]
+        self.assertEqual(letras.trechos(caixa(40, 700, 0.8, 14.3) + caixa(40, 700, 500, 0.8) + caixa(40, 700, 90, 14),
+                                        800.0), [])
+
+    def test_tabela_nao_tem_duas_letras_com_contornos_parecidos(self):
+        for comandos, lista in letras._tabela().items():
+            for i, (a, forma_a) in enumerate(lista):
+                for b, forma_b in lista[:i]:
+                    if a != b:
+                        distancia = max(abs(p - q) for p, q in zip(forma_a, forma_b))
+                        self.assertGreater(distancia, 2 * letras.TOLERANCIA, (comandos, a, b))
 
 
 class TestCompeticoesDaAOBM(unittest.TestCase):

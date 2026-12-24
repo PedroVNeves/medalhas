@@ -32,11 +32,16 @@ def trechos(pagina) -> list[tuple[float, float, str]]:
     return sorted(achados)
 
 
-def linhas(pagina) -> list[tuple[float, list[tuple[float, str]]]]:
-    """(y, [(x, texto) da esquerda para a direita]) de cada linha da página, de cima para baixo."""
+def montar_linhas(achados: list[tuple[float, float, str]]) -> list[tuple[float, list[tuple[float, str]]]]:
+    """(y, [(x, texto) da esquerda para a direita]) de cada linha, de cima para baixo, a partir dos trechos em ordem."""
     resultado: list[tuple[float, list[tuple[float, str]]]] = []
-    for y, x, t in trechos(pagina):
+    for y, x, t in achados:
         if not resultado or y - resultado[-1][0] > _TOLERANCIA_Y:
             resultado.append((y, []))
         resultado[-1][1].append((x, t))
     return [(y, sorted(itens)) for y, itens in resultado]
+
+
+def linhas(pagina) -> list[tuple[float, list[tuple[float, str]]]]:
+    """As linhas (montar_linhas) de uma página com texto."""
+    return montar_linhas(trechos(pagina))
