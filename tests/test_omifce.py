@@ -1,5 +1,6 @@
 """Testes do coletor OMIFCE com pequenos trechos das listas oficiais."""
 import unittest
+from unittest import mock
 
 from medalhas.adaptadores.coletores import omifce
 
@@ -12,7 +13,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
              (290, "EEEP PROFESSOR SEBASTIAO VASCONCELOS SOBRINHO"), (470, "TIANGUÁ")],
         ]
         pagina = [linha for linha in linhas]
-        with unittest.mock.patch.object(omifce, "linhas", side_effect=lambda _: pagina):
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: pagina):
             resultado = omifce.ler_pdf([object()], 2021)
         self.assertEqual(resultado, [{
             "nome": "ANTONIO MARCELO DE MENEZES SILVA",
