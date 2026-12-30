@@ -790,9 +790,9 @@ class TestColetorOMIFCEComTrechoOficial(unittest.TestCase):
             (10, [(10, "ESTUDANTES PREMIADOS NA OMIFCE 2026 - NÍVEL II")]),
             (20, [(10, "Nome"), (180, "Escola"), (340, "Município"), (470, "Premiação"),
                   (580, "Precisa Apresentar a Declaração?")]),
-            (30, [(10, "FRANCISCO MADSON"), (180, "DEPUTADO JOSE PARENTE"),
+            (30, [(10, "FRANCISCO MADSON"), (180, "DEPUTADO JOSE PARENTE")]),
+            (40, [(10, "MOREIRA PORTELA"), (180, "PRADO E E F"),
                   (340, "Forquilha - CE"), (470, "Ouro"), (580, "Sim")]),
-            (40, [(10, "MOREIRA PORTELA"), (180, "PRADO E E F")]),
         ]
         with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas_pdf):
             resultado = omifce.ler_pdf([object()], 2026)
