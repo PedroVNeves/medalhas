@@ -45,9 +45,16 @@ def coletar(log=print) -> list[Premiacao]:
                         raise ValueError(f"{url}: relatório da edição {ano}, esperado {ano_edicao}")
                     ano = ano or ano_edicao
                     for linha in linhas:
-                        medalha = MEDALHAS.get((linha.get("medalha") or "").strip().lower())
+                        medalha_bruta = (linha.get("medalha") or "").strip()
+                        # Alguns relatórios regionais usam "---" para indicar que a linha
+                        # não corresponde a uma medalha. Não pontuar essa linha, mas manter
+                        # erro explícito para qualquer outro valor inesperado.
+                        if medalha_bruta == "---":
+                            log(f"OBMEP estadual: linha sem medalha ignorada ({uf}, nível {nivel}, {linha.get('nome', 'sem nome')})")
+                            continue
+                        medalha = MEDALHAS.get(medalha_bruta.lower())
                         if not medalha:
-                            raise ValueError(f"{url}: medalha estadual desconhecida: {linha.get('medalha')!r}")
+                            raise ValueError(f"{url}: medalha estadual desconhecida: {medalha_bruta!r}")
                         uf_linha = (linha.get("uf") or uf).strip().upper()
                         if uf_linha not in UFS or uf_linha != uf:
                             raise ValueError(f"{url}: UF inesperada na linha: {uf_linha!r}")
