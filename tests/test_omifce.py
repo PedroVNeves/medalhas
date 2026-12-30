@@ -109,6 +109,21 @@ class TestLeituraOMIFCE(unittest.TestCase):
         self.assertEqual(resultado[0]["nome"], "NATHAN NUNES RIBEIRO")
         self.assertEqual(resultado[0]["premio"], "Bronze")
 
+    def test_ignora_nome_do_signatario_no_fim_do_pdf_2022(self):
+        linhas = [
+            [(10, "ESTUDANTES DO NÍVEL II")],
+            [(10, "NOME"), (180, "PREMIAÇÃO"), (300, "SITUAÇÃO")],
+            [(10, "ANA GABRIELE DA SILVA BRITO"), (180, "Ouro"), (300, "Documentação entregue")],
+            [(10, "RENIVALDO SODRE DE SENA")],
+            [(10, "DOCUMENTO ASSINADO ELETRONICAMENTE")],
+        ]
+        posicionadas = [(i * 10, linha) for i, linha in enumerate(linhas)]
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: posicionadas):
+            resultado = omifce.ler_pdf([object()], 2022)
+        self.assertEqual(len(resultado), 1)
+        self.assertEqual(resultado[0]["nome"], "ANA GABRIELE DA SILVA BRITO")
+        self.assertEqual(resultado[0]["premio"], "Ouro")
+
     def test_falha_em_pdf_sem_resultados_reconheciveis(self):
         with mock.patch.object(omifce, "linhas", return_value=[(0, [(10, "Documento sem tabela")])]):
             with self.assertRaisesRegex(LookupError, "nenhum premiado"):
