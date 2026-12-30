@@ -1,0 +1,180 @@
+"""Coletor da OMIFCE: resultados finais publicados em PDFs oficiais do IFCE.
+
+As listas de 2021 a 2026 têm formatos diferentes. O leitor identifica as colunas pela posição dos cabeçalhos,
+acompanha células quebradas em várias linhas e só emite registros quando encontra uma premiação reconhecida.
+A edição de 2022 informa situação documental, mas a lista final classifica todos os nomes nela publicados;
+a edição de 2023 não informa escola, e a de 2022 não informa escola nem município.
+"""
+import re
+import time
+
+from ...dominio.premiacao import BRONZE, MENCAO, OURO, PRATA, Premiacao
+from ...dominio.texto import normalizar
+from .html import registrar_periodo
+from .http import baixar, baixar_bytes
+from .pdf import linhas, paginas
+
+SITE = "https://portal.ifce.edu.br"
+PAGINA = f"{SITE}/institucional/pesquisa-pos-graduacao-e-inovacao/editais/omifce-{{ano}}/"
+PRIMEIRO_ANO = 2021
+RESULTADOS = {
+    2021: f"{SITE}/documents/11440/Resultado_Final_OMIFCE_2021.pdf",
+    2022: f"{SITE}/documents/11204/OMIFCE_2022_-_Resultado_Final.pdf",
+    2023: f"{SITE}/documents/9559/OMIFCE_2023_-_Resultado_Final_2a_Fase.pdf",
+    2024: f"{SITE}/documents/7864/OMIFCE_2024_-_RESULTADO_FINAL.pdf",
+    2025: f"{SITE}/documents/14222/OMIFCE_2025_-_RESULTADO_FINAL.pdf",
+    2026: f"{SITE}/documents/28040/OMIFCE_2026_-_Resultado_Definitivo.pdf",
+}
+_PREMIOS = {
+    "OURO": OURO, "MEDALHA DE OURO": OURO,
+    "PRATA": PRATA, "MEDALHA DE PRATA": PRATA,
+    "BRONZE": BRONZE, "MEDALHA DE BRONZE": BRONZE,
+    "MENCAO": MENCAO, "MENCAO HONROSA": MENCAO,
+}
+_ROMANOS = {"I": "1", "II": "2", "III": "3"}
+
+
+def _premio(texto: str) -> str | None:
+    """Normaliza as grafias de medalhas usadas nas listas do IFCE."""
+    return _PREMIOS.get(normalizar(texto).strip())
+
+
+def _nivel(texto: str) -> str | None:
+    """Converte Nível I/II/III para o padrão numérico do Medalhas."""
+    achado = re.search(r"\bNIVEL\s+(III|II|I|[123])\b", normalizar(texto))
+    if not achado:
+        return None
+    valor = achado.group(1)
+    return _ROMANOS.get(valor, valor)
+
+
+def _colunas_cabecalho(trechos: list[tuple[float, str]]) -> dict[str, float]:
+    """Mapeia os nomes das colunas para a coordenada x do cabeçalho."""
+    resultado = {}
+    for x, texto in trechos:
+        t = normalizar(texto).strip(" :.")
+        if t in {"NOME", "PARTICIPANTE"}:
+            resultado["nome"] = x
+        elif t in {"ESCOLA", "INSTITUICAO"}:
+            resultado["escola"] = x
+        elif t in {"MUNICIPIO", "MUNICIPIO DA ESCOLA", "CIDADE"}:
+            resultado["municipio"] = x
+        elif t in {"PREMIACAO", "CLASSIFICACAO", "MEDALHA"}:
+            resultado["premio"] = x
+    return resultado
+
+
+def _separar_colunas(trechos: list[tuple[float, str]], cabecalho: dict[str, float]) -> dict[str, str]:
+    """Distribui trechos de uma linha pela coluna cujo cabeçalho está mais próximo."""
+    eixos = sorted((x, nome) for nome, x in cabecalho.items())
+    celulas = {nome: [] for nome in cabecalho}
+    for x, texto in trechos:
+        indice = min(range(len(eixos)), key=lambda i: abs(eixos[i][0] - x))
+        celulas[eixos[indice][1]].append(texto)
+    return {nome: " ".join(partes).strip() for nome, partes in celulas.items()}
+
+
+def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
+    """Extrai (nome, escola, município, nível, prêmio) dos formatos oficiais de 2021–2026."""
+    registros = []
+    cabecalho = {}
+    nivel = None
+    pendente = {"nome": [], "escola": [], "municipio": []}
+
+    def emitir(premio: str) -> None:
+        nome = re.sub(r"\s+", " ", " ".join(pendente["nome"])).strip(" .")
+        if nome:
+            registros.append({
+                "nome": nome,
+                "escola": re.sub(r"\s+", " ", " ".join(pendente["escola"])).strip(" .") or None,
+                "municipio": re.sub(r"\s+", " ", " ".join(pendente["municipio"])).strip(" .") or None,
+                "nivel": nivel,
+                "premio": premio,
+            })
+        for chave in pendente:
+            pendente[chave].clear()
+
+    for pagina in paginas_do_pdf:
+        for _, trechos_linha in linhas(pagina):
+            textos = [texto for _, texto in trechos_linha]
+            linha = " ".join(textos)
+            nivel_encontrado = _nivel(linha)
+            if nivel_encontrado:
+                nivel = nivel_encontrado
+
+            novas_colunas = _colunas_cabecalho(trechos_linha)
+            if "nome" in novas_colunas and "premio" in novas_colunas:
+                cabecalho = novas_colunas
+                continue
+            if not cabecalho:
+                continue
+
+            celulas = _separar_colunas(trechos_linha, cabecalho)
+            premio = next((_premio(texto) for texto in celulas.get("premio", "").split("  ")
+                           if _premio(texto)), None)
+            # Alguns PDFs colocam o texto do prêmio em mais de um trecho dentro da mesma célula.
+            if premio is None:
+                premio = _premio(celulas.get("premio", ""))
+
+            for chave in ("nome", "escola", "municipio"):
+                valor = celulas.get(chave, "").strip()
+                if valor:
+                    pendente[chave].append(valor)
+
+            if premio:
+                emitir(premio)
+
+    if any(pendente.values()):
+        raise LookupError(f"OMIFCE {ano}: registro incompleto no fim do PDF")
+    if not registros:
+        raise LookupError(f"OMIFCE {ano}: nenhum premiado foi reconhecido no PDF")
+    return registros
+
+
+def _resultado_futuro(ano: int) -> str | None:
+    """Procura a lista final em páginas de edições futuras, sem aceitar listas da primeira fase."""
+    pagina = baixar(PAGINA.format(ano=ano), esperado="OMIFCE")
+    if not pagina:
+        return None
+    for href, rotulo in re.findall(r'<a[^>]+href=["\']([^"\']+\.pdf[^"\']*)["\'][^>]*>(.*?)</a>',
+                                   pagina, re.I | re.S):
+        titulo = normalizar(re.sub(r"<[^>]+>", " ", rotulo))
+        if "RESULTADO" not in titulo or not re.search(r"DEFINITIVO|FINAL", titulo):
+            continue
+        if "1 FASE" in titulo or "2 FASE" in titulo and "RESULTADO DEFINITIVO" not in titulo:
+            continue
+        if href.startswith("http"):
+            return href
+        return SITE + (href if href.startswith("/") else "/" + href)
+    return None
+
+
+def edicoes() -> dict[int, str]:
+    """URLs das listas finais publicadas; anos futuros são descobertos na página oficial do IFCE."""
+    resultado = dict(RESULTADOS)
+    for ano in range(max(RESULTADOS) + 1, time.localtime().tm_year + 1):
+        url = _resultado_futuro(ano)
+        if url:
+            resultado[ano] = url
+    return resultado
+
+
+def coletar(log=print) -> list[Premiacao]:
+    """Premiações estaduais do Ceará. A OMIFCE é distinta da OMIF nacional já cadastrada."""
+    premiacoes: list[Premiacao] = []
+    for ano, url in sorted(edicoes().items()):
+        conteudo = baixar_bytes(url)
+        if not conteudo:
+            raise LookupError(f"OMIFCE {ano}: PDF oficial indisponível ({url})")
+        for r in ler_pdf(paginas(conteudo), ano):
+            municipio = r["municipio"]
+            if municipio:
+                municipio = re.sub(r"\s*-\s*CE$", "", municipio, flags=re.I).strip()
+            premiacoes.append({
+                "competicao": "OMIFCE", "ano": ano, "nivel": r["nivel"], "nome": r["nome"],
+                "escola": r["escola"], "rede": "Pública", "esfera": "Estadual",
+                "municipio": municipio, "uf": "CE", "premio": r["premio"], "medalha": r["premio"],
+                "pontos": None, "fonte": url,
+            })
+    registrar_periodo(log, "OMIFCE", premiacoes)
+    return premiacoes
