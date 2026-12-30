@@ -35,8 +35,14 @@ _ROMANOS = {"I": "1", "II": "2", "III": "3"}
 
 
 def _premio(texto: str) -> str | None:
-    """Normaliza as grafias de medalhas usadas nas listas do IFCE."""
-    return _PREMIOS.get(normalizar(texto).strip())
+    """Reconhece a categoria mesmo quando o PDF concatena a coluna seguinte."""
+    t = normalizar(texto).strip()
+    if t in _PREMIOS:
+        return _PREMIOS[t]
+    for rotulo, premio in sorted(_PREMIOS.items(), key=lambda item: -len(item[0])):
+        if re.search(rf"\\b{re.escape(rotulo)}\\b", t):
+            return premio
+    return None
 
 
 def _nivel(texto: str) -> str | None:
@@ -80,19 +86,22 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
     cabecalho = {}
     nivel = None
     pendente = {"nome": [], "escola": [], "municipio": []}
+    premio_pendente = None
 
-    def emitir(premio: str) -> None:
+    def emitir() -> None:
+        nonlocal premio_pendente
         nome = re.sub(r"\s+", " ", " ".join(pendente["nome"])).strip(" .")
-        if nome:
+        if nome and premio_pendente:
             registros.append({
                 "nome": nome,
                 "escola": re.sub(r"\s+", " ", " ".join(pendente["escola"])).strip(" .") or None,
                 "municipio": re.sub(r"\s+", " ", " ".join(pendente["municipio"])).strip(" .") or None,
                 "nivel": nivel,
-                "premio": premio,
+                "premio": premio_pendente,
             })
         for chave in pendente:
             pendente[chave].clear()
+        premio_pendente = None
 
     for pagina in paginas_do_pdf:
         for _, trechos_linha in linhas(pagina):
@@ -100,6 +109,8 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
             linha = " ".join(textos)
             nivel_encontrado = _nivel(linha)
             if nivel_encontrado:
+                if premio_pendente:
+                    emitir()
                 nivel = nivel_encontrado
 
             novas_colunas = _colunas_cabecalho(trechos_linha)
@@ -110,26 +121,29 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
                 continue
 
             celulas = _separar_colunas(trechos_linha, cabecalho)
-            premio = next((_premio(texto) for texto in celulas.get("premio", "").split("  ")
-                           if _premio(texto)), None)
-            # Alguns PDFs colocam o texto do prêmio em mais de um trecho dentro da mesma célula.
-            if premio is None:
-                premio = _premio(celulas.get("premio", ""))
-
-            for chave in ("nome", "escola", "municipio"):
+            nome_linha = celulas.get("nome", "").strip()
+            # Em 2021 e 2026, células longas ocupam mais de uma linha. A premiação pode aparecer
+            # antes da última linha da escola/cidade; só fechamos o registro quando começa o próximo nome.
+            if nome_linha and premio_pendente:
+                emitir()
+            if nome_linha:
+                pendente["nome"].append(nome_linha)
+            for chave in ("escola", "municipio"):
                 valor = celulas.get(chave, "").strip()
                 if valor:
                     pendente[chave].append(valor)
 
-            if premio:
-                emitir(premio)
+            premio_linha = _premio(celulas.get("premio", ""))
+            if premio_linha:
+                premio_pendente = premio_linha
 
+    if premio_pendente:
+        emitir()
     if any(pendente.values()):
         raise LookupError(f"OMIFCE {ano}: registro incompleto no fim do PDF")
     if not registros:
         raise LookupError(f"OMIFCE {ano}: nenhum premiado foi reconhecido no PDF")
     return registros
-
 
 def _resultado_futuro(ano: int) -> str | None:
     """Procura a lista final em páginas de edições futuras, sem aceitar listas da primeira fase."""
