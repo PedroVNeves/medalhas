@@ -107,11 +107,17 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
         for _, trechos_linha in linhas(pagina):
             textos = [texto for _, texto in trechos_linha]
             linha = " ".join(textos)
+            normalizada = normalizar(linha)
             nivel_encontrado = _nivel(linha)
             if nivel_encontrado:
                 if premio_pendente:
                     emitir()
                 nivel = nivel_encontrado
+            if any(marcador in normalizada for marcador in (
+                "INSTITUTO FEDERAL", "PROCESSO:", "INTERESSADO:", "RESULTADO", "ESTUDANTES PREMIADOS",
+                "SEI/", "HTTPS:", "WWW.IFCE", "PAGINA ",
+            )):
+                continue
 
             novas_colunas = _colunas_cabecalho(trechos_linha)
             if "nome" in novas_colunas and "premio" in novas_colunas:
