@@ -683,3 +683,33 @@ class TestDownload(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestColetorOMIFCEComTrechoOficial(unittest.TestCase):
+    """Trecho transcrito do PDF oficial OMIFCE 2024, Resultado Final - 2ª Fase, página 1.
+
+    Fonte: https://portal.ifce.edu.br/documents/7864/OMIFCE_2024_-_RESULTADO_FINAL.pdf
+    O trecho contém ENZO ANTONY LUCENA BARROS, escola NOSSA SENHORA AUXILIADORA EEF,
+    município Cariús e premiação Ouro (linhas extraídas do documento oficial).
+    """
+
+    def test_ler_trecho_real_do_resultado_final_2024(self):
+        from medalhas.adaptadores.coletores import omifce
+
+        trecho = [
+            (10, [(10, "ESTUDANTES PREMIADOS NA OMIFCE 2024 - NÍVEL II")]),
+            (20, [(10, "Nome"), (180, "Escola"), (340, "Município da Escola"), (470, "Premiação")]),
+            (30, [(10, "ENZO ANTONY LUCENA")]),
+            (40, [(10, "BARROS"), (180, "NOSSA SENHORA")]),
+            (50, [(180, "AUXILIADORA EEF"), (340, "Cariús"), (470, "Ouro")]),
+        ]
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: trecho):
+            resultado = omifce.ler_pdf([object()], 2024)
+
+        self.assertEqual(resultado, [{
+            "nome": "ENZO ANTONY LUCENA BARROS",
+            "escola": "NOSSA SENHORA AUXILIADORA EEF",
+            "municipio": "Cariús",
+            "nivel": "2",
+            "premio": "Ouro",
+        }])
