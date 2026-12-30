@@ -122,9 +122,18 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
                 nivel = nivel_encontrado
             if nivel_encontrado and "NOME" not in normalizada and "PARTICIPANTE" not in normalizada:
                 continue
+            # A assinatura eletrônica da autoridade aparece após a última linha de premiados.
+            # O nome da signatária pode ser extraído na coluna PARTICIPANTE; descarte-o ao
+            # reconhecer o cargo, sem afetar registros que já tenham uma premiação associada.
+            if re.search(r"\\bPRO[- ]?REITORA\\b", normalizada):
+                if not premio_pendente:
+                    for chave in pendente:
+                        pendente[chave].clear()
+                continue
             if any(marcador in normalizada for marcador in (
                 "INSTITUTO FEDERAL", "PROCESSO:", "INTERESSADO:", "RESULTADO", "ESTUDANTES PREMIADOS",
-                "SEI IFCE", "HTTPS", "WWW IFCE", "PAGINA ",
+                "SEI IFCE", "HTTPS", "WWW IFCE", "PAGINA ", "DOCUMENTO ASSINADO",
+                "AUTENTICIDADE", "CODIGO VERIFICADOR",
             )):
                 continue
 
