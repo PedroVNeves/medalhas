@@ -145,5 +145,30 @@ class TestLeituraOMIFCE(unittest.TestCase):
                 omifce.ler_pdf([object()], 2026)
 
 
+    def test_coletor_nao_inventa_rede_ou_esfera_ausentes_na_fonte(self):
+        registro = {
+            "nome": "ALUNO DE TESTE",
+            "escola": "ESCOLA DE TESTE",
+            "municipio": "Forquilha - CE",
+            "nivel": "2",
+            "premio": "Ouro",
+        }
+        with (
+            mock.patch.object(omifce, "edicoes", return_value={2026: "https://ifce.example/resultado.pdf"}),
+            mock.patch.object(omifce, "baixar_bytes", return_value=b"pdf"),
+            mock.patch.object(omifce, "paginas", return_value=[object()]),
+            mock.patch.object(omifce, "ler_pdf", return_value=[registro]),
+            mock.patch.object(omifce, "registrar_periodo"),
+        ):
+            resultado = omifce.coletar(log=lambda _: None)
+
+        self.assertEqual(len(resultado), 1)
+        self.assertIsNone(resultado[0]["rede"])
+        self.assertIsNone(resultado[0]["esfera"])
+        self.assertEqual(resultado[0]["municipio"], "Forquilha")
+        self.assertEqual(resultado[0]["uf"], "CE")
+        self.assertEqual(resultado[0]["fonte"], "https://ifce.example/resultado.pdf")
+
+
 if __name__ == "__main__":
     unittest.main()
