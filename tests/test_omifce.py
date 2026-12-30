@@ -60,7 +60,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
             [(10, "Nome"), (200, "Município da Escola"), (400, "Classificação")],
             [(10, "ANA GABRIELY ARAÚJO SILVA"), (200, "Reriutaba"), (400, "Menção Honrosa")],
         ]
-        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: [(i * 10, linha) for i, linha in enumerate(linhas)]):
             resultado = omifce.ler_pdf([object()], 2023)
         self.assertEqual(resultado[0]["nivel"], "2")
         self.assertEqual(resultado[0]["municipio"], "Reriutaba")
@@ -74,7 +74,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
             [(10, "FRANCISCO MADSON MOREIRA PORTELA"), (180, "DEPUTADO JOSE PARENTE PRADO E E F"),
              (340, "Forquilha - CE"), (470, "Ouro"), (580, "Sim")],
         ]
-        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: [(i * 10, linha) for i, linha in enumerate(linhas)]):
             resultado = omifce.ler_pdf([object()], 2026)
         self.assertEqual(resultado[0]["nivel"], "2")
         self.assertEqual(resultado[0]["escola"], "DEPUTADO JOSE PARENTE PRADO E E F")
