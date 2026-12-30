@@ -81,6 +81,19 @@ class TestLeituraOMIFCE(unittest.TestCase):
         self.assertEqual(resultado[0]["municipio"], "Forquilha - CE")
         self.assertEqual(resultado[0]["premio"], "Ouro")
 
+    def test_descobre_apenas_resultado_definitivo_de_edicao_futura(self):
+        pagina = (
+            '<a href="/documents/primeira-fase.pdf">Resultado Final - 1ª Fase</a>'
+            '<a href="/documents/final.pdf">OMIFCE 2027 - Resultado Definitivo - 2ª Fase</a>'
+        )
+        with mock.patch.object(omifce, "baixar", return_value=pagina):
+            self.assertEqual(omifce._resultado_futuro(2027), "https://portal.ifce.edu.br/documents/final.pdf")
+
+    def test_nao_descobre_edicao_futura_sem_lista_final(self):
+        pagina = '<a href="/documents/classificados.pdf">Resultado Final - 1ª Fase</a>'
+        with mock.patch.object(omifce, "baixar", return_value=pagina):
+            self.assertIsNone(omifce._resultado_futuro(2027))
+
     def test_falha_em_pdf_sem_resultados_reconheciveis(self):
         with mock.patch.object(omifce, "linhas", return_value=[(0, [(10, "Documento sem tabela")])]):
             with self.assertRaisesRegex(LookupError, "nenhum premiado"):
