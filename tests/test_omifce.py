@@ -137,7 +137,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
             resultado = omifce.ler_pdf([object()], 2023)
         self.assertEqual(len(resultado), 1)
         self.assertEqual(resultado[0]["nome"], "ANA GABRIELY ARAÚJO SILVA")
-        self.assertEqual(resultado[0]["premio"], "Menção")
+        self.assertEqual(resultado[0]["premio"], "Menção Honrosa")
 
     def test_falha_em_pdf_sem_resultados_reconheciveis(self):
         with mock.patch.object(omifce, "linhas", return_value=[(0, [(10, "Documento sem tabela")])]):
