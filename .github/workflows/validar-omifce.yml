@@ -23,3 +23,30 @@ jobs:
         run: python -m unittest discover -s tests
       - name: Gerar base sem menções da OBMEP
         run: python build_db.py --sem-mencoes-obmep
+      - name: Conferir premiações OMIFCE por edição e perfil
+        run: |
+          python - <<'PY'
+          import sqlite3
+          con = sqlite3.connect("data/medalhas.db")
+          con.row_factory = sqlite3.Row
+          print("OMIFCE por ano, nível e medalha:")
+          for row in con.execute("""
+              SELECT ano, COALESCE(nivel, 'não informado') AS nivel, medalha,
+                     COUNT(*) AS premiacoes, COUNT(DISTINCT aluno_id) AS perfis,
+                     COUNT(DISTINCT escola_chave) AS escolas,
+                     COUNT(DISTINCT municipio) AS municipios,
+                     SUM(escola IS NULL) AS sem_escola,
+                     SUM(municipio IS NULL) AS sem_municipio
+              FROM medalhas
+              WHERE competicao = 'OMIFCE'
+              GROUP BY ano, nivel, medalha
+              ORDER BY ano, nivel, medalha
+          """):
+              print(dict(row))
+          print("TOTAL:", dict(con.execute("""
+              SELECT COUNT(*) AS premiacoes, COUNT(DISTINCT aluno_id) AS perfis,
+                     COUNT(DISTINCT escola_chave) AS escolas,
+                     COUNT(DISTINCT municipio) AS municipios
+              FROM medalhas WHERE competicao = 'OMIFCE'
+          """).fetchone()))
+          PY
