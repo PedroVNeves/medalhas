@@ -106,18 +106,24 @@ class TestObmepEstadual(unittest.TestCase):
             with self.assertRaisesRegex(LookupError, "relatório estadual ausente"):
                 obmep_estadual.coletar(log=lambda _: None)
 
-    def test_aguarda_publicacao_dos_relatorios_estaduais_de_2026(self):
+    def test_coleta_relatorio_estadual_2026_com_nivel_em_titulo_e_nome_em_th(self):
         url = ("http://premiacao.obmep.org.br/21obmep/"
                "verRelatorioPremiadosEstadualPorNivel-CE.1.do.htm")
+        pagina = """<h1>Premiação Estadual - 21ª OBMEP 2026</h1>
+        <h2>Nível 1</h2><table>
+        <tr><th>Nome</th><th>Escola</th><th>Tipo</th><th>Município</th><th>UF</th><th>Medalha Estadual</th></tr>
+        <tr><th>ALUNO TESTE</th><td>ESCOLA X</td><td>E</td><td>FORTALEZA</td><td>CE</td><td>Ouro</td></tr>
+        </table>"""
         with (
             mock.patch.object(obmep_estadual.obmep, "pastas_das_edicoes", return_value=["21obmep"]),
             mock.patch.object(obmep_estadual, "UFS", ("CE",)),
             mock.patch.object(obmep_estadual.obmep, "REDES", ((".do.htm", "Pública"),)),
             mock.patch.object(obmep_estadual.obmep, "NIVEIS", ("1",)),
-            mock.patch.object(obmep_estadual, "baixar", return_value=None) as baixar,
+            mock.patch.object(obmep_estadual, "baixar", return_value=pagina),
         ):
-            self.assertEqual(obmep_estadual.coletar(log=lambda _: None), [])
-            baixar.assert_called_once_with(url, esperado="<table")
+            ps = obmep_estadual.coletar(log=lambda _: None)
+        self.assertEqual([(p["ano"], p["nome"], p["nivel"], p["medalha"]) for p in ps],
+                         [(2026, "ALUNO TESTE", "1", "Ouro")])
 
 
 if __name__ == "__main__":
