@@ -44,7 +44,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
         linhas = [
             [(10, "ESTUDANTES DO NÍVEL I")],
             [(10, "NOME"), (180, "PREMIAÇÃO"), (300, "SITUAÇÃO")],
-            [(10, "ANA GABRIELE DA SILVA BRITO"), (180, "Ouro"), (300, "Documentação entregue")],
+            [(10, "ANA GABRIELE DA SILVA BRITO"), (180, "Ouro"), (300, "Aguardando documentação")],
         ]
         with mock.patch.object(omifce, "linhas", side_effect=lambda _: [(i * 10, linha) for i, linha in enumerate(linhas)]):
             resultado = omifce.ler_pdf([object()], 2022)
