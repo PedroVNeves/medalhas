@@ -1,6 +1,9 @@
 name: Validar OMIFCE
 
 on:
+  push:
+    branches:
+      - feat/omifce
   pull_request:
     branches:
       - main
