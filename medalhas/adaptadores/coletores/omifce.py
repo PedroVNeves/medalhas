@@ -125,7 +125,7 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
             # A assinatura eletrônica da autoridade aparece após a última linha de premiados.
             # O nome da signatária pode ser extraído na coluna PARTICIPANTE; descarte-o ao
             # reconhecer o cargo, sem afetar registros que já tenham uma premiação associada.
-            if re.search(r"\\bPRO[- ]?REITORA\\b", normalizada):
+            if re.search(r"\bPRO[- ]?REITORA\b", normalizada):
                 if not premio_pendente:
                     for chave in pendente:
                         pendente[chave].clear()
