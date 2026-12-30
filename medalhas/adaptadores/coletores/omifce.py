@@ -234,7 +234,7 @@ def coletar(log=print) -> list[Premiacao]:
                 municipio = re.sub(r"\s*-\s*CE$", "", municipio, flags=re.I).strip()
             premiacoes.append({
                 "competicao": "OMIFCE", "ano": ano, "nivel": r["nivel"], "nome": r["nome"],
-                "escola": r["escola"], "rede": "Pública", "esfera": "Estadual",
+                "escola": r["escola"], "rede": None, "esfera": None,
                 "municipio": municipio, "uf": "CE", "premio": r["premio"], "medalha": r["premio"],
                 "pontos": None, "fonte": url,
             })
