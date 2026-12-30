@@ -124,7 +124,7 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
                 continue
             if any(marcador in normalizada for marcador in (
                 "INSTITUTO FEDERAL", "PROCESSO:", "INTERESSADO:", "RESULTADO", "ESTUDANTES PREMIADOS",
-                "SEI/", "HTTPS:", "WWW.IFCE", "PAGINA ",
+                "SEI IFCE", "HTTPS", "WWW IFCE", "PAGINA ",
             )):
                 continue
 
