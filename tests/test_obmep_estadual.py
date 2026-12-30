@@ -95,6 +95,40 @@ class TestObmepEstadual(unittest.TestCase):
             self.assertEqual([(p["ano"], p["nivel"], p["medalha"], p["uf"]) for p in ps],
                              [(ano, "2", "Prata", uf)])
 
+    def test_placeholder_sem_medalha_e_ignorado_sem_aceitar_outros_valores_invalidos(self):
+        url = ("http://premiacao.obmep.org.br/19obmep/"
+               "verRelatorioPremiadosRegionalPorNivel-PI.2.do.htm")
+        pagina = """<h1>Premiação Regional - 19ª OBMEP 2024</h1><table>
+        <tr><th>Nível 2</th></tr>
+        <tr><th>Posição</th><th>Nome</th><th>Escola</th><th>Tipo</th><th>Município</th><th>UF</th>
+        <th>Medalha Regional</th></tr>
+        <tr><td>1</td><td>ALUNO SEM MEDALHA</td><td>EE A</td><td>E</td><td>TERESINA</td><td>PI</td><td>---</td></tr>
+        <tr><td>2</td><td>ALUNA PREMIADA</td><td>EE B</td><td>E</td><td>TERESINA</td><td>PI</td><td>Prata</td></tr>
+        </table>"""
+        mensagens = []
+        with (
+            mock.patch.object(obmep_estadual.obmep, "pastas_das_edicoes", return_value=["19obmep"]),
+            mock.patch.object(obmep_estadual, "UFS", ("PI",)),
+            mock.patch.object(obmep_estadual.obmep, "REDES", ((".do.htm", "Pública"),)),
+            mock.patch.object(obmep_estadual.obmep, "NIVEIS", ("2",)),
+            mock.patch.object(obmep_estadual, "baixar", return_value=pagina),
+        ):
+            ps = obmep_estadual.coletar(log=mensagens.append)
+
+        self.assertEqual([(p["nome"], p["medalha"]) for p in ps], [("ALUNA PREMIADA", "Prata")])
+        self.assertTrue(any("linha sem medalha ignorada" in mensagem for mensagem in mensagens))
+
+        pagina_invalida = pagina.replace(">---</td>", ">Diamante</td>")
+        with (
+            mock.patch.object(obmep_estadual.obmep, "pastas_das_edicoes", return_value=["19obmep"]),
+            mock.patch.object(obmep_estadual, "UFS", ("PI",)),
+            mock.patch.object(obmep_estadual.obmep, "REDES", ((".do.htm", "Pública"),)),
+            mock.patch.object(obmep_estadual.obmep, "NIVEIS", ("2",)),
+            mock.patch.object(obmep_estadual, "baixar", return_value=pagina_invalida),
+        ):
+            with self.assertRaisesRegex(ValueError, "medalha estadual desconhecida: 'Diamante'"):
+                obmep_estadual.coletar(log=lambda _: None)
+
     def test_relatorio_ausente_interrompe_a_coleta_para_evitar_base_parcial(self):
         with (
             mock.patch.object(obmep_estadual.obmep, "pastas_das_edicoes", return_value=["20obmep"]),
