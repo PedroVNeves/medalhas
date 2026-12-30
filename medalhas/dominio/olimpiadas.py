@@ -92,6 +92,10 @@ CATALOGO: dict[str, Olimpiada] = {o.sigla: o for o in [
     # estadual (só escolas de MG): vale como a Itabirana. A premiação exclusiva para escolas públicas vale igual
     Olimpiada("OMM", "Olimpíada Mineira de Matemática", "Matemática", "https://sites.google.com/view/omm-rmm",
               escala="REGIONAL"),
+    # estadual do Ceará; pontua no mesmo degrau das demais competições regionais.
+    Olimpiada("OMIFCE", "Olimpíada de Matemática do IFCE", "Matemática",
+              "https://portal.ifce.edu.br/institucional/pesquisa-pos-graduacao-e-inovacao/olimpiadas-cientificas-do-ifce/",
+              escala="REGIONAL"),
 ]}
 
 
