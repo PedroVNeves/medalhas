@@ -27,7 +27,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
             [(10, "NOME"), (180, "PREMIAÇÃO"), (300, "SITUAÇÃO")],
             [(10, "ANA GABRIELE DA SILVA BRITO"), (180, "Ouro"), (300, "Documentação entregue")],
         ]
-        with unittest.mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
             resultado = omifce.ler_pdf([object()], 2022)
         self.assertEqual(resultado[0]["nome"], "ANA GABRIELE DA SILVA BRITO")
         self.assertEqual(resultado[0]["nivel"], "1")
@@ -41,7 +41,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
             [(10, "Nome"), (200, "Município da Escola"), (400, "Classificação")],
             [(10, "ANA GABRIELY ARAÚJO SILVA"), (200, "Reriutaba"), (400, "Menção Honrosa")],
         ]
-        with unittest.mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
             resultado = omifce.ler_pdf([object()], 2023)
         self.assertEqual(resultado[0]["nivel"], "2")
         self.assertEqual(resultado[0]["municipio"], "Reriutaba")
@@ -55,7 +55,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
             [(10, "FRANCISCO MADSON MOREIRA PORTELA"), (180, "DEPUTADO JOSE PARENTE PRADO E E F"),
              (340, "Forquilha - CE"), (470, "Ouro"), (580, "Sim")],
         ]
-        with unittest.mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
             resultado = omifce.ler_pdf([object()], 2026)
         self.assertEqual(resultado[0]["nivel"], "2")
         self.assertEqual(resultado[0]["escola"], "DEPUTADO JOSE PARENTE PRADO E E F")
@@ -63,7 +63,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
         self.assertEqual(resultado[0]["premio"], "Ouro")
 
     def test_falha_em_pdf_sem_resultados_reconheciveis(self):
-        with unittest.mock.patch.object(omifce, "linhas", return_value=[[(10, "Documento sem tabela")]]):
+        with mock.patch.object(omifce, "linhas", return_value=[[(10, "Documento sem tabela")]]):
             with self.assertRaisesRegex(LookupError, "nenhum premiado"):
                 omifce.ler_pdf([object()], 2026)
 
