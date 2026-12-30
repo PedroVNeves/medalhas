@@ -33,7 +33,7 @@ MAX_ANOS_ATE_A_UNIVERSIDADE = 16    # o mesmo, para nome raro com premiação un
 MAX_ANOS_SEM_PREMIO = 8             # intervalo sem premiação que, numa carreira longa demais, separa duas pessoas
 # Olimpíadas com os níveis da OBMEP (1 = 6º e 7º ano, 2 = 8º e 9º, 3 = ensino médio): as travas de nível valem para
 # elas, em conjunto. A OMM diz isso no regulamento
-COM_NIVEL_DA_OBMEP = frozenset({"OBMEP", "OMM"})
+COM_NIVEL_DA_OBMEP = frozenset({"OBMEP", "OBMEP-E", "OMM"})
 # O mesmo nível da OBMEP mais anos depois que isto é outra pessoa. Os níveis 1 e 2 cobrem 2 séries cada. O nível 3
 # cobre o ensino médio, que dura 4 anos nas escolas técnicas (IFs, Liberato, ETEs), e há quem recomece o médio ao
 # entrar numa delas: com 3 anos, 14 medalhistas de escola técnica seriam divididos (ver docs/identidade-regras.md)

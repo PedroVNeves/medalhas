@@ -8,12 +8,15 @@ from functools import partial
 
 from ...dominio.olimpiadas import CATALOGO
 from ...dominio.premiacao import Premiacao
-from . import aobm, egoi, imo, ioai, itabirana, obi, obm, obm_internacional, obmep, obq, omif, omm
+from . import (
+    aobm, egoi, imo, ioai, itabirana, obi, obm, obm_internacional, obmep, obmep_estadual, obq, omif, omm,
+)
 
 Log = Callable[[str], None]
 
 _ESPECIFICOS: dict[str, Callable[[Log], list[Premiacao]]] = {
-    "OBMEP": obmep.coletar, "OBM": obm.coletar, "OBI": obi.coletar, "IMO": imo.coletar,
+    "OBMEP": obmep.coletar, "OBMEP-E": obmep_estadual.coletar,
+    "OBM": obm.coletar, "OBI": obi.coletar, "IMO": imo.coletar,
     "EGOI": egoi.coletar, "IOAI": ioai.coletar, "OBQ": obq.coletar, "OMIF": omif.coletar,
     "OITM": itabirana.coletar, "OMM": omm.coletar,
 }
