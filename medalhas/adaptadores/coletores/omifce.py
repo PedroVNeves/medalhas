@@ -137,8 +137,6 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
 
             celulas = _separar_colunas(trechos_linha, cabecalho)
             nome_linha = celulas.get("nome", "").strip()
-            # Em 2021 e 2026, células longas ocupam mais de uma linha. A premiação pode aparecer
-            # antes da última linha da escola/cidade; só fechamos o registro quando começa o próximo nome.
             if nome_linha and premio_pendente:
                 emitir()
             if nome_linha:
@@ -154,11 +152,15 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
 
     if premio_pendente:
         emitir()
-    if any(pendente.values()):
+    # PDFs oficiais podem terminar com fragmentos de rodapé/cabeçalho posicionados nas
+    # colunas de escola ou município. Eles não representam um novo participante.
+    # Um nome pendente, por outro lado, indica que um premiado real ficou sem categoria.
+    if pendente["nome"]:
         raise LookupError(f"OMIFCE {ano}: registro incompleto no fim do PDF")
     if not registros:
         raise LookupError(f"OMIFCE {ano}: nenhum premiado foi reconhecido no PDF")
     return registros
+
 
 def _resultado_futuro(ano: int) -> str | None:
     """Procura a lista final em páginas de edições futuras, sem aceitar listas da primeira fase."""
