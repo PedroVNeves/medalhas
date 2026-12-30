@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/omifce
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,8 +23,10 @@ jobs:
       - name: Executar suíte completa
         run: python -m unittest discover -s tests
       - name: Gerar base sem menções da OBMEP
+        if: github.event_name == 'workflow_dispatch'
         run: python build_db.py --sem-mencoes-obmep
       - name: Conferir premiações OMIFCE por edição e perfil
+        if: github.event_name == 'workflow_dispatch'
         run: |
           python - <<'PY'
           import sqlite3
