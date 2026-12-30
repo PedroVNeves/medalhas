@@ -12,7 +12,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
             [(10, "ANTONIO MARCELO DE MENEZES SILVA"), (180, "MEDALHA DE PRATA"),
              (290, "EEEP PROFESSOR SEBASTIAO VASCONCELOS SOBRINHO"), (470, "TIANGUÁ")],
         ]
-        pagina = [linha for linha in linhas]
+        pagina = [(i * 10, linha) for i, linha in enumerate(linhas)]
         with mock.patch.object(omifce, "linhas", side_effect=lambda _: pagina):
             resultado = omifce.ler_pdf([object()], 2021)
         self.assertEqual(resultado, [{
@@ -27,7 +27,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
             [(10, "NOME"), (180, "PREMIAÇÃO"), (300, "SITUAÇÃO")],
             [(10, "ANA GABRIELE DA SILVA BRITO"), (180, "Ouro"), (300, "Documentação entregue")],
         ]
-        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: [(i * 10, linha) for i, linha in enumerate(linhas)]):
             resultado = omifce.ler_pdf([object()], 2022)
         self.assertEqual(resultado[0]["nome"], "ANA GABRIELE DA SILVA BRITO")
         self.assertEqual(resultado[0]["nivel"], "1")
@@ -63,7 +63,7 @@ class TestLeituraOMIFCE(unittest.TestCase):
         self.assertEqual(resultado[0]["premio"], "Ouro")
 
     def test_falha_em_pdf_sem_resultados_reconheciveis(self):
-        with mock.patch.object(omifce, "linhas", return_value=[[(10, "Documento sem tabela")]]):
+        with mock.patch.object(omifce, "linhas", return_value=[(0, [(10, "Documento sem tabela")])]):
             with self.assertRaisesRegex(LookupError, "nenhum premiado"):
                 omifce.ler_pdf([object()], 2026)
 
