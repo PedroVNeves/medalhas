@@ -16,7 +16,7 @@ permissions:
 jobs:
   testes-e-base:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - name: Baixar o código
         uses: actions/checkout@v4
@@ -28,5 +28,12 @@ jobs:
         run: pip install -r requirements.txt pypdf
       - name: Executar testes
         run: python -m unittest discover -s tests -v
-      - name: Gerar base de validação
-        run: python build_db.py --sem-mencoes-obmep
+      - name: Gerar base completa de validação com fontes atualizadas
+        run: python build_db.py --refresh --sem-mencoes-obmep
+      - name: Disponibilizar base validada
+        uses: actions/upload-artifact@v4
+        with:
+          name: medalhas-db-validacao-obmep-estadual
+          path: data/medalhas.db
+          if-no-files-found: error
+          retention-days: 30
