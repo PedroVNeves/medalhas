@@ -115,7 +115,7 @@ jobs:
               "Os totais são consultas automatizadas à base gerada; não representam auditoria manual "
               "nome por nome contra cada PDF oficial.",
           ])
-          resumo = "\\n".join(linhas) + "\\n"
+          resumo = "\n".join(linhas) + "\n"
           print(resumo)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as arquivo:
               arquivo.write(resumo)
