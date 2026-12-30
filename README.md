@@ -68,7 +68,7 @@ python server.py     # abre o site em http://localhost:8000
   de memória. `python build_db.py --sem-mencoes-obmep` gera uma base bem menor para testes locais (não publique
   assim: a base publicada tem as menções). A OBMEP publica as menções por estado, fora da lista nacional de
   premiados; na rede pública de 2018 e desde a edição de 2025, cada estado tem uma lista por nível em vez de uma só.
-- A premiação estadual/regional da OBMEP é coletada separadamente como **OBMEP Estadual**, para não confundir essas medalhas com as nacionais. As listas oficiais disponíveis cobertas nesta versão são as edições 2023–2025; a edição de 2026 será incorporada em uma atualização quando o IMPA publicar seus relatórios estaduais.
+- A premiação estadual/regional da OBMEP é coletada separadamente como **OBMEP Estadual**, para não confundir essas medalhas com as nacionais. Esta versão contempla as edições 2023–2026, usando os relatórios regionais de 2023–2024 e estaduais a partir de 2025. As edições futuras são descobertas automaticamente pelo índice oficial.
 - `python build_db.py --refresh` apaga o cache e baixa tudo de novo (use quando sair um ano novo). Sem
   `--refresh`, as páginas já baixadas ficam em `cache/` e a base é regerada em segundos.
 - Se alguma fonte falhar (ou vier vazia), a base **não** é gravada e a anterior continua valendo: uma base
