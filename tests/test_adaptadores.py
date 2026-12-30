@@ -713,3 +713,90 @@ class TestColetorOMIFCEComTrechoOficial(unittest.TestCase):
             "nivel": "2",
             "premio": "Ouro",
         }])
+
+
+    def test_trecho_oficial_omifce_2021(self):
+        from medalhas.adaptadores.coletores import omifce
+
+        # Resultado Final OMIFCE 2021, página 1: Guilherme Barbosa de Souza.
+        linhas_pdf = [
+            (10, [(10, "PARTICIPANTE"), (180, "PREMIAÇÃO"), (290, "ESCOLA"), (470, "CIDADE")]),
+            (20, [(10, "GUILHERME BARBOSA DE SOUZA"), (180, "MEDALHA DE OURO"),
+                  (290, "IFCE - CAMPUS QUIXADÁ"), (470, "QUIXADÁ")]),
+        ]
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas_pdf):
+            resultado = omifce.ler_pdf([object()], 2021)
+        self.assertEqual(resultado, [{
+            "nome": "GUILHERME BARBOSA DE SOUZA", "escola": "IFCE - CAMPUS QUIXADÁ",
+            "municipio": "QUIXADÁ", "nivel": None, "premio": "Ouro",
+        }])
+
+    def test_trecho_oficial_omifce_2022_com_documentacao_pendente(self):
+        from medalhas.adaptadores.coletores import omifce
+
+        # Resultado Final OMIFCE 2022, página 1: a situação documental não elimina o premiado.
+        linhas_pdf = [
+            (10, [(10, "ESTUDANTES DO NÍVEL I")]),
+            (20, [(10, "NOME"), (180, "PREMIAÇÃO"), (300, "SITUAÇÃO")]),
+            (30, [(10, "ANTONIO DANIEL OLIVEIRA DA SILVA"), (180, "Ouro"),
+                  (300, "Aguardando documentação")]),
+        ]
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas_pdf):
+            resultado = omifce.ler_pdf([object()], 2022)
+        self.assertEqual(resultado, [{
+            "nome": "ANTONIO DANIEL OLIVEIRA DA SILVA", "escola": None, "municipio": None,
+            "nivel": "1", "premio": "Ouro",
+        }])
+
+    def test_trecho_oficial_omifce_2023(self):
+        from medalhas.adaptadores.coletores import omifce
+
+        # Resultado Definitivo OMIFCE 2023, página 1: Alefe Ryan Correia da Silva.
+        linhas_pdf = [
+            (10, [(10, "NÍVEL I")]),
+            (20, [(10, "Nome"), (200, "Município da Escola"), (400, "Classificação")]),
+            (30, [(10, "ALEFE RYAN CORREIA DA SILVA"), (200, "Maracanaú"), (400, "Ouro")]),
+        ]
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas_pdf):
+            resultado = omifce.ler_pdf([object()], 2023)
+        self.assertEqual(resultado, [{
+            "nome": "ALEFE RYAN CORREIA DA SILVA", "escola": None, "municipio": "Maracanaú",
+            "nivel": "1", "premio": "Ouro",
+        }])
+
+    def test_trecho_oficial_omifce_2025_com_declaracao(self):
+        from medalhas.adaptadores.coletores import omifce
+
+        # Resultado Definitivo OMIFCE 2025, página 1: Agamenom Jose Sousa Magalhaes.
+        linhas_pdf = [
+            (10, [(10, "ESTUDANTES PREMIADOS NA OMIFCE 2025 - NÍVEL II")]),
+            (20, [(10, "Nome"), (180, "Escola"), (340, "Município"),
+                  (470, "Classificação"), (580, "Precisa apresentar a declaração?")]),
+            (30, [(10, "Agamenom Jose Sousa Magalhaes"), (180, "DOUTOR JOSE GLAUBERTON ALVES SA EEF"),
+                  (340, "Granja"), (470, "Ouro"), (580, "Sim")]),
+        ]
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas_pdf):
+            resultado = omifce.ler_pdf([object()], 2025)
+        self.assertEqual(resultado, [{
+            "nome": "Agamenom Jose Sousa Magalhaes", "escola": "DOUTOR JOSE GLAUBERTON ALVES SA EEF",
+            "municipio": "Granja", "nivel": "2", "premio": "Ouro",
+        }])
+
+    def test_trecho_oficial_omifce_2026_com_coluna_extra(self):
+        from medalhas.adaptadores.coletores import omifce
+
+        # Resultado Definitivo OMIFCE 2026, página 1: Francisco Madson Moreira Portela.
+        linhas_pdf = [
+            (10, [(10, "ESTUDANTES PREMIADOS NA OMIFCE 2026 - NÍVEL II")]),
+            (20, [(10, "Nome"), (180, "Escola"), (340, "Município"), (470, "Premiação"),
+                  (580, "Precisa Apresentar a Declaração?")]),
+            (30, [(10, "FRANCISCO MADSON"), (180, "DEPUTADO JOSE PARENTE"),
+                  (340, "Forquilha - CE"), (470, "Ouro"), (580, "Sim")]),
+            (40, [(10, "MOREIRA PORTELA"), (180, "PRADO E E F")]),
+        ]
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas_pdf):
+            resultado = omifce.ler_pdf([object()], 2026)
+        self.assertEqual(resultado, [{
+            "nome": "FRANCISCO MADSON MOREIRA PORTELA", "escola": "DEPUTADO JOSE PARENTE PRADO E E F",
+            "municipio": "Forquilha - CE", "nivel": "2", "premio": "Ouro",
+        }])
