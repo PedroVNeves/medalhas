@@ -113,6 +113,8 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
                 if premio_pendente:
                     emitir()
                 nivel = nivel_encontrado
+            if nivel_encontrado and "NOME" not in normalizada and "PARTICIPANTE" not in normalizada:
+                continue
             if any(marcador in normalizada for marcador in (
                 "INSTITUTO FEDERAL", "PROCESSO:", "INTERESSADO:", "RESULTADO", "ESTUDANTES PREMIADOS",
                 "SEI/", "HTTPS:", "WWW.IFCE", "PAGINA ",
