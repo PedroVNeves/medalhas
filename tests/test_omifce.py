@@ -21,6 +21,25 @@ class TestLeituraOMIFCE(unittest.TestCase):
             "municipio": "TIANGUÁ", "nivel": None, "premio": "Prata",
         }])
 
+    def test_lista_de_2021_acumula_escola_quebrada_em_varias_linhas(self):
+        linhas = [
+            [(10, "PARTICIPANTE"), (180, "PREMIAÇÃO"), (290, "ESCOLA"), (470, "CIDADE")],
+            [(10, "PEDRO LUCAS TEIXEIRA MEDEIROS"), (180, "MEDALHA DE OURO"),
+             (290, "COLÉGIO DA POLÍCIA MILITAR DO")],
+            [(290, "CEARÁ CORONEL HERVANO MACEDO")],
+            [(290, "JUNIOR"), (470, "JUAZEIRO DO NORTE")],
+            [(10, "LEONARDO BARBOSA DE SOUZA"), (180, "MEDALHA DE OURO"),
+             (290, "IFCE - CAMPUS QUIXADÁ"), (470, "QUIXADÁ")],
+        ]
+        posicionadas = [(i * 10, linha) for i, linha in enumerate(linhas)]
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: posicionadas):
+            resultado = omifce.ler_pdf([object()], 2021)
+        self.assertEqual(len(resultado), 2)
+        self.assertEqual(resultado[0]["escola"],
+                         "COLÉGIO DA POLÍCIA MILITAR DO CEARÁ CORONEL HERVANO MACEDO JUNIOR")
+        self.assertEqual(resultado[0]["municipio"], "JUAZEIRO DO NORTE")
+        self.assertEqual(resultado[1]["nome"], "LEONARDO BARBOSA DE SOUZA")
+
     def test_lista_de_2022_sem_escola_ou_municipio_e_nivel_romano(self):
         linhas = [
             [(10, "ESTUDANTES DO NÍVEL I")],
