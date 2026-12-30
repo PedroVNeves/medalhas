@@ -1,6 +1,9 @@
 name: Verificar novas medalhas estaduais da OBMEP
 
 on:
+  push:
+    branches:
+      - feat/obmep-estadual-automatica
   schedule:
     # Toda terça-feira, fora do pico de início da hora (UTC).
     - cron: "17 13 * * 2"
