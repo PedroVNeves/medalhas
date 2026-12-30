@@ -1,9 +1,16 @@
 """Coletor da OMIFCE: resultados finais publicados em PDFs oficiais do IFCE.
 
-As listas de 2021 a 2026 têm formatos diferentes. O leitor identifica as colunas pela posição dos cabeçalhos,
-acompanha células quebradas em várias linhas e só emite registros quando encontra uma premiação reconhecida.
-A edição de 2022 informa situação documental, mas a lista final classifica todos os nomes nela publicados;
-a edição de 2023 não informa escola, e a de 2022 não informa escola nem município.
+Formatos por edição:
+- 2021: participante, medalha, escola e cidade; a lista não informa nível.
+- 2022: nome, premiação e situação documental, separados por nível; não informa escola nem município. A lista
+  mantém também quem estava aguardando documentos, cuja entrega era condição para receber o prêmio.
+- 2023: nome, município e classificação, separados nos níveis I e II; não informa escola.
+- 2024: nome, escola, município e premiação, nos níveis II e III.
+- 2025 e 2026: mesmas colunas, com uma coluna adicional sobre declaração escolar.
+
+O leitor identifica as colunas pela posição dos cabeçalhos, acompanha células quebradas em várias linhas e só
+emite registros quando encontra uma premiação reconhecida. As URLs das listas ficam no índice oficial de editais
+do IFCE; anos futuros são descobertos na página correspondente, aceitando apenas resultados finais.
 """
 import re
 import time
