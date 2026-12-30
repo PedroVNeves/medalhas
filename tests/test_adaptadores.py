@@ -800,3 +800,27 @@ class TestColetorOMIFCEComTrechoOficial(unittest.TestCase):
             "nome": "FRANCISCO MADSON MOREIRA PORTELA", "escola": "DEPUTADO JOSE PARENTE PRADO E E F",
             "municipio": "Forquilha - CE", "nivel": "2", "premio": "Ouro",
         }])
+
+
+    def test_trecho_oficial_omifce_2021_com_escola_em_varias_linhas(self):
+        from medalhas.adaptadores.coletores import omifce
+
+        # Resultado Final OMIFCE 2021, página 1: Pedro Lucas Teixeira Medeiros.
+        linhas_pdf = [
+            (10, [(10, "PARTICIPANTE"), (180, "PREMIAÇÃO"), (290, "ESCOLA"), (470, "CIDADE")]),
+            (20, [(10, "PEDRO LUCAS TEIXEIRA MEDEIROS"), (180, "MEDALHA DE OURO"),
+                  (290, "COLÉGIO DA POLÍCIA MILITAR DO")]),
+            (30, [(290, "CEARÁ CORONEL HERVANO MACEDO")]),
+            (40, [(290, "JUNIOR"), (470, "JUAZEIRO DO NORTE")]),
+            (50, [(10, "LEONARDO BARBOSA DE SOUZA"), (180, "MEDALHA DE OURO"),
+                  (290, "IFCE - CAMPUS QUIXADÁ"), (470, "QUIXADÁ")]),
+        ]
+        with mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas_pdf):
+            resultado = omifce.ler_pdf([object()], 2021)
+        self.assertEqual(resultado, [
+            {"nome": "PEDRO LUCAS TEIXEIRA MEDEIROS",
+             "escola": "COLÉGIO DA POLÍCIA MILITAR DO CEARÁ CORONEL HERVANO MACEDO JUNIOR",
+             "municipio": "JUAZEIRO DO NORTE", "nivel": None, "premio": "Ouro"},
+            {"nome": "LEONARDO BARBOSA DE SOUZA", "escola": "IFCE - CAMPUS QUIXADÁ",
+             "municipio": "QUIXADÁ", "nivel": None, "premio": "Ouro"},
+        ])
