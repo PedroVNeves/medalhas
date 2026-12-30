@@ -163,7 +163,7 @@ def _resultado_futuro(ano: int) -> str | None:
         titulo = normalizar(re.sub(r"<[^>]+>", " ", rotulo))
         if "RESULTADO" not in titulo or not re.search(r"DEFINITIVO|FINAL", titulo):
             continue
-        if "1 FASE" in titulo or "2 FASE" in titulo and "RESULTADO DEFINITIVO" not in titulo:
+        if "1 FASE" in titulo:
             continue
         if href.startswith("http"):
             return href
