@@ -172,11 +172,15 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
         for _, trechos_linha in linhas(pagina)
         for _, texto in trechos_linha
     ))
-    assinatura_joelia = (
-        "JOELIA MARQUES DE CARVALHO" in texto_documento
-        and "DOCUMENTO ASSINADO ELETRONICAMENTE" in texto_documento
+    nomes_signatarios = (
+        "JOELIA MARQUES DE CARVALHO",  # Resultado final de 2021
+        "RENIVALDO SODRE DE SENA",     # Resultado final de 2022
     )
-    if pendente["nome"] and assinatura_joelia:
+    assinatura_oficial = (
+        "DOCUMENTO ASSINADO ELETRONICAMENTE" in texto_documento
+        and any(nome in texto_documento for nome in nomes_signatarios)
+    )
+    if pendente["nome"] and assinatura_oficial:
         for chave in pendente:
             pendente[chave].clear()
     # PDFs oficiais podem terminar com fragmentos de rodapé/cabeçalho posicionados nas
