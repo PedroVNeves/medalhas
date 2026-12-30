@@ -40,7 +40,7 @@ def _premio(texto: str) -> str | None:
     if t in _PREMIOS:
         return _PREMIOS[t]
     for rotulo, premio in sorted(_PREMIOS.items(), key=lambda item: -len(item[0])):
-        if re.search(rf"\\b{re.escape(rotulo)}\\b", t):
+        if re.search(rf"\b{re.escape(rotulo)}\b", t):
             return premio
     return None
 
