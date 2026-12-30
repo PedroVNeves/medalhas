@@ -1,24 +1,32 @@
 """Coleta as medalhas estaduais/regionais da OBMEP, separadas da premiação nacional.
 
 Fontes oficiais: relatórios por UF, nível e categoria em premiacao.obmep.org.br.
-A 18ª e a 19ª edições (2023 e 2024) usam o caminho Regional; da 20ª (2025) em diante, Estadual.
-A 21ª edição (2026) já tem listas estaduais publicadas e usa o caminho Estadual.
+As edições de 2023 e 2024 usam o caminho Regional; a partir de 2025, Estadual.
+A edição é descoberta pelo índice oficial, sem manter uma lista fixa de anos.
 As listas estaduais não dão direito ao PIC nem integram a premiação nacional/edital IMPA Tech.
 """
 from ...dominio.premiacao import BRONZE, OURO, PRATA, UFS, Premiacao
 from . import obmep
 from .http import baixar
 
-PREFIXO_POR_ANO = {2023: "Regional", 2024: "Regional", 2025: "Estadual", 2026: "Estadual"}
 MEDALHAS = {OURO.lower(): OURO, PRATA.lower(): PRATA, BRONZE.lower(): BRONZE}
 
 
+def prefixo_da_edicao(ano: int) -> str | None:
+    """Nome usado pelo portal nos relatórios estaduais/regionais de cada edição."""
+    if ano < 2023:
+        return None
+    return "Regional" if ano <= 2024 else "Estadual"
+
+
 def coletar(log=print) -> list[Premiacao]:
-    """Lê relatórios estaduais publicados (UF × nível × categoria), incluindo os relatórios já publicados da 21ª edição (2026)."""
+    """Lê relatórios publicados, incluindo automaticamente novas edições descobertas no índice oficial."""
     premiacoes: list[Premiacao] = []
     for pasta in obmep.pastas_das_edicoes():
         ano_edicao = obmep.ano_da_pasta(pasta)
-        prefixo = PREFIXO_POR_ANO.get(ano_edicao)
+        if ano_edicao is None:
+            continue
+        prefixo = prefixo_da_edicao(ano_edicao)
         if not prefixo:
             continue
         quantidade = 0
