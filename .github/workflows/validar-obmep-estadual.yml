@@ -1,0 +1,30 @@
+name: Validar dados e testes
+
+on:
+  push:
+    branches:
+      - feat/obmep-medalhas-estaduais
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  testes-e-base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: pip install -r requirements.txt pypdf
+      - name: Executar testes
+        run: python -m unittest discover -s tests -v
+      - name: Gerar base de validação
+        run: python build_db.py --sem-mencoes-obmep
