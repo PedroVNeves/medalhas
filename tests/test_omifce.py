@@ -1,0 +1,71 @@
+"""Testes do coletor OMIFCE com pequenos trechos das listas oficiais."""
+import unittest
+
+from medalhas.adaptadores.coletores import omifce
+
+
+class TestLeituraOMIFCE(unittest.TestCase):
+    def test_nivel_e_colunas_da_lista_de_2021(self):
+        linhas = [
+            [(10, "PARTICIPANTE"), (180, "PREMIAÇÃO"), (290, "ESCOLA"), (470, "CIDADE")],
+            [(10, "ANTONIO MARCELO DE MENEZES SILVA"), (180, "MEDALHA DE PRATA"),
+             (290, "EEEP PROFESSOR SEBASTIAO VASCONCELOS SOBRINHO"), (470, "TIANGUÁ")],
+        ]
+        pagina = [linha for linha in linhas]
+        with unittest.mock.patch.object(omifce, "linhas", side_effect=lambda _: pagina):
+            resultado = omifce.ler_pdf([object()], 2021)
+        self.assertEqual(resultado, [{
+            "nome": "ANTONIO MARCELO DE MENEZES SILVA",
+            "escola": "EEEP PROFESSOR SEBASTIAO VASCONCELOS SOBRINHO",
+            "municipio": "TIANGUÁ", "nivel": None, "premio": "Prata",
+        }])
+
+    def test_lista_de_2022_sem_escola_ou_municipio_e_nivel_romano(self):
+        linhas = [
+            [(10, "ESTUDANTES DO NÍVEL I")],
+            [(10, "NOME"), (180, "PREMIAÇÃO"), (300, "SITUAÇÃO")],
+            [(10, "ANA GABRIELE DA SILVA BRITO"), (180, "Ouro"), (300, "Documentação entregue")],
+        ]
+        with unittest.mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
+            resultado = omifce.ler_pdf([object()], 2022)
+        self.assertEqual(resultado[0]["nome"], "ANA GABRIELE DA SILVA BRITO")
+        self.assertEqual(resultado[0]["nivel"], "1")
+        self.assertEqual(resultado[0]["premio"], "Ouro")
+        self.assertIsNone(resultado[0]["escola"])
+        self.assertIsNone(resultado[0]["municipio"])
+
+    def test_lista_de_2023_com_municipio_e_mencao_honrosa(self):
+        linhas = [
+            [(10, "NÍVEL II")],
+            [(10, "Nome"), (200, "Município da Escola"), (400, "Classificação")],
+            [(10, "ANA GABRIELY ARAÚJO SILVA"), (200, "Reriutaba"), (400, "Menção Honrosa")],
+        ]
+        with unittest.mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
+            resultado = omifce.ler_pdf([object()], 2023)
+        self.assertEqual(resultado[0]["nivel"], "2")
+        self.assertEqual(resultado[0]["municipio"], "Reriutaba")
+        self.assertEqual(resultado[0]["premio"], "Menção Honrosa")
+
+    def test_lista_recente_com_coluna_extra_nao_confunde_declaracao_com_premio(self):
+        linhas = [
+            [(10, "ESTUDANTES PREMIADOS NA OMIFCE 2026 - NÍVEL II")],
+            [(10, "Nome"), (180, "Escola"), (340, "Município"), (470, "Premiação"),
+             (580, "Precisa apresentar a declaração?")],
+            [(10, "FRANCISCO MADSON MOREIRA PORTELA"), (180, "DEPUTADO JOSE PARENTE PRADO E E F"),
+             (340, "Forquilha - CE"), (470, "Ouro"), (580, "Sim")],
+        ]
+        with unittest.mock.patch.object(omifce, "linhas", side_effect=lambda _: linhas):
+            resultado = omifce.ler_pdf([object()], 2026)
+        self.assertEqual(resultado[0]["nivel"], "2")
+        self.assertEqual(resultado[0]["escola"], "DEPUTADO JOSE PARENTE PRADO E E F")
+        self.assertEqual(resultado[0]["municipio"], "Forquilha - CE")
+        self.assertEqual(resultado[0]["premio"], "Ouro")
+
+    def test_falha_em_pdf_sem_resultados_reconheciveis(self):
+        with unittest.mock.patch.object(omifce, "linhas", return_value=[[(10, "Documento sem tabela")]]):
+            with self.assertRaisesRegex(LookupError, "nenhum premiado"):
+                omifce.ler_pdf([object()], 2026)
+
+
+if __name__ == "__main__":
+    unittest.main()
