@@ -106,13 +106,18 @@ class TestObmepEstadual(unittest.TestCase):
             with self.assertRaisesRegex(LookupError, "relatório estadual ausente"):
                 obmep_estadual.coletar(log=lambda _: None)
 
-    def test_ignora_edicao_sem_relatorios_estaduais_publicados(self):
+    def test_aguarda_publicacao_dos_relatorios_estaduais_de_2026(self):
+        url = ("http://premiacao.obmep.org.br/21obmep/"
+               "verRelatorioPremiadosEstadualPorNivel-CE.1.do.htm")
         with (
             mock.patch.object(obmep_estadual.obmep, "pastas_das_edicoes", return_value=["21obmep"]),
-            mock.patch.object(obmep_estadual, "baixar") as baixar,
+            mock.patch.object(obmep_estadual, "UFS", ("CE",)),
+            mock.patch.object(obmep_estadual.obmep, "REDES", ((".do.htm", "Pública"),)),
+            mock.patch.object(obmep_estadual.obmep, "NIVEIS", ("1",)),
+            mock.patch.object(obmep_estadual, "baixar", return_value=None) as baixar,
         ):
             self.assertEqual(obmep_estadual.coletar(log=lambda _: None), [])
-            baixar.assert_not_called()
+            baixar.assert_called_once_with(url, esperado="<table")
 
 
 if __name__ == "__main__":
