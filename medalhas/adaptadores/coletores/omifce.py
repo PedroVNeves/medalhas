@@ -161,9 +161,27 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
 
     if premio_pendente:
         emitir()
+    # Na edição de 2021, o PDF termina com o nome da autoridade signatária e, em seguida,
+    # o bloco "Documento assinado eletronicamente". Dependendo de como o pypdf agrupa
+    # os trechos posicionados, o cargo pode não ficar na mesma linha do nome e a rotina
+    # acima não consegue descartá-lo. Só aceitamos descartar esse nome residual quando
+    # o próprio documento contém a identificação inequívoca da assinatura oficial.
+    texto_documento = normalizar(" ".join(
+        texto
+        for pagina in paginas_do_pdf
+        for _, trechos_linha in linhas(pagina)
+        for _, texto in trechos_linha
+    ))
+    assinatura_joelia = (
+        "JOELIA MARQUES DE CARVALHO" in texto_documento
+        and "DOCUMENTO ASSINADO ELETRONICAMENTE" in texto_documento
+    )
+    if pendente["nome"] and assinatura_joelia:
+        for chave in pendente:
+            pendente[chave].clear()
     # PDFs oficiais podem terminar com fragmentos de rodapé/cabeçalho posicionados nas
     # colunas de escola ou município. Eles não representam um novo participante.
-    # Um nome pendente, por outro lado, indica que um premiado real ficou sem categoria.
+    # Qualquer outro nome pendente continua sendo erro para não perder um premiado real.
     if pendente["nome"]:
         raise LookupError(f"OMIFCE {ano}: registro incompleto no fim do PDF")
     if not registros:
