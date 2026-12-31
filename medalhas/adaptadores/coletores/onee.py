@@ -41,7 +41,7 @@ def _premio(valor: str) -> str | None:
     """Converte a categoria publicada para a constante do domínio."""
     texto = normalizar(valor)
     for rotulo, premio in sorted(_ROTULOS.items(), key=lambda item: -len(item[0])):
-        if re.search(rf"\\b{re.escape(rotulo)}\\b", texto):
+        if re.search(rf"\b{re.escape(rotulo)}\b", texto):
             return premio
     return None
 
@@ -79,7 +79,7 @@ def _separar_colunas(
         indice = min(range(len(eixos)), key=lambda i: abs(eixos[i][0] - x))
         celulas[eixos[indice][1]].append(texto)
     return {
-        nome: re.sub(r"\\s+", " ", " ".join(partes)).strip()
+        nome: re.sub(r"\s+", " ", " ".join(partes)).strip()
         for nome, partes in celulas.items()
     }
 
@@ -109,7 +109,7 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
                 continue
             celulas = _separar_colunas(trechos_linha, cabecalho)
             medalha = _premio(celulas.get("premio", ""))
-            nome = re.sub(r"\\s+", " ", celulas.get("nome", "")).strip(" .")
+            nome = re.sub(r"\s+", " ", celulas.get("nome", "")).strip(" .")
             if not medalha or not nome:
                 continue
             registros.append({
@@ -157,7 +157,7 @@ def _pdfs_no_indice(pagina: str) -> dict[int, str]:
         chave = normalizar(identificadores)
         if "ONEE" not in chave or "MEDALHISTA" not in chave:
             continue
-        achado = re.search(r"20\\d{2}", identificadores)
+        achado = re.search(r"20\d{2}", identificadores)
         if not achado:
             continue
         ano = int(achado.group())
