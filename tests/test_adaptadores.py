@@ -725,11 +725,24 @@ class TestONEE(unittest.TestCase):
             def extract_text(self, extraction_mode=None):
                 if extraction_mode != "layout":
                     return ""
+                def linha(posicoes, valores):
+                    partes = [" "] * 110
+                    for inicio, valor in zip(posicoes, valores):
+                        partes[inicio:inicio + len(valor)] = valor
+                    return "".join(partes).rstrip()
+
                 return "\n".join([
-                    "ICONE CATEGORIA NOME DO ESTUDANTE ESCOLA DO ESTUDANTE PROFESSOR ASSOCIADO CIDADE UF",
-                    "OURO ALUNO OURO ESCOLA OURO PROF OURO FORTALEZA CE",
-                    "PRATA ALUNO PRATA ESCOLA PRATA PROF PRATA SOBRAL CE",
-                    "BRONZE ALUNO BRONZE ESCOLA BRONZE PROF BRONZE TIANGUA CE",
+                    linha(
+                        [0, 6, 16, 37, 59, 82, 93],
+                        ["ICONE", "CATEGORIA", "NOME DO ESTUDANTE", "ESCOLA DO ESTUDANTE",
+                         "PROFESSOR ASSOCIADO", "CIDADE", "UF"],
+                    ),
+                    linha([0, 10, 31, 53, 76, 87],
+                          ["OURO", "ALUNO OURO", "ESCOLA OURO", "PROF OURO", "FORTALEZA", "CE"]),
+                    linha([0, 10, 31, 53, 76, 87],
+                          ["PRATA", "ALUNO PRATA", "ESCOLA PRATA", "PROF PRATA", "SOBRAL", "CE"]),
+                    linha([0, 10, 31, 53, 76, 87],
+                          ["BRONZE", "ALUNO BRONZE", "ESCOLA BRONZE", "PROF BRONZE", "TIANGUA", "CE"]),
                 ])
 
         with mock.patch.object(onee, "linhas", return_value=[]):
