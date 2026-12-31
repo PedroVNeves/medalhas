@@ -83,7 +83,7 @@ jobs:
               "",
               "A validação exige a presença das três categorias e ao menos 5.000 registros da lista completa de 2025.",
           ])
-          resumo = "\\n".join(linhas) + "\\n"
+          resumo = "\n".join(linhas) + "\n"
           print(resumo)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as arquivo:
               arquivo.write(resumo)
