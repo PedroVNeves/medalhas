@@ -634,22 +634,22 @@ class TestONEE(unittest.TestCase):
 
     @staticmethod
     def linhas_pdf_2025():
-        """Trecho de três categorias copiado da tabela oficial de medalhistas ONEE 2025."""
+        """Formato de três categorias da lista oficial de 2025, com nomes pessoais anonimizados."""
         cabecalho = [
             (20, "ICONE"), (95, "CATEGORIA"), (230, "NOME DO ESTUDANTE"),
             (410, "ESCOLA DO ESTUDANTE"), (630, "PROFESSOR ASSOCIADO"),
             (860, "CIDADE"), (1020, "UF"),
         ]
         linhas = [
-            [(20, "🥇"), (95, "OURO"), (230, "AARHON VINICIUS SOUZA DA SILVA"),
-             (410, "ESC EST PROF AFONSO ARINOS DE MELO FRANCO"),
-             (630, "JOSICLEIDE NAHUM PELAES"), (860, "SANTANA"), (1020, "AMAPA")],
-            [(20, "🥈"), (95, "PRATA"), (230, "CARLOS GABRIEL BRITO FREIRE"),
-             (410, "U E FREI HELODORIO"), (630, "KATIA MARIA FURTADO CALDAS"),
+            [(20, "🥇"), (95, "OURO"), (230, "ALUNO EXEMPLO OURO"),
+             (410, "ESCOLA EXEMPLO OURO"),
+             (630, "PROFESSOR EXEMPLO OURO"), (860, "SANTANA"), (1020, "AMAPA")],
+            [(20, "🥈"), (95, "PRATA"), (230, "ALUNO EXEMPLO PRATA"),
+             (410, "ESCOLA EXEMPLO PRATA"), (630, "PROFESSOR EXEMPLO PRATA"),
              (860, "TERESINA"), (1020, "PIAUI")],
-            [(20, "🥉"), (95, "BRONZE"), (230, "ANTONIO DE OLIVEIRA SANTOS"),
-             (410, "COLEGIO SAGRADO CORACAO DE JESUS"),
-             (630, "ANTONY DAVID DE JESUS SANTOS"), (860, "ITABAIANA"), (1020, "SERGIPE")],
+            [(20, "🥉"), (95, "BRONZE"), (230, "ALUNO EXEMPLO BRONZE"),
+             (410, "ESCOLA EXEMPLO BRONZE"),
+             (630, "PROFESSOR EXEMPLO BRONZE"), (860, "ITABAIANA"), (1020, "SERGIPE")],
         ]
         return [(0, cabecalho), *[(i * 10 + 10, linha) for i, linha in enumerate(linhas)]]
 
@@ -668,12 +668,12 @@ class TestONEE(unittest.TestCase):
         self.assertEqual(
             [(r["nome"], r["medalha"], r["municipio"], r["uf"]) for r in resultado],
             [
-                ("AARHON VINICIUS SOUZA DA SILVA", "Ouro", "SANTANA", "AP"),
-                ("CARLOS GABRIEL BRITO FREIRE", "Prata", "TERESINA", "PI"),
-                ("ANTONIO DE OLIVEIRA SANTOS", "Bronze", "ITABAIANA", "SE"),
+                ("ALUNO EXEMPLO OURO", "Ouro", "SANTANA", "AP"),
+                ("ALUNO EXEMPLO PRATA", "Prata", "TERESINA", "PI"),
+                ("ALUNO EXEMPLO BRONZE", "Bronze", "ITABAIANA", "SE"),
             ],
         )
-        self.assertEqual(resultado[0]["escola"], "ESC EST PROF AFONSO ARINOS DE MELO FRANCO")
+        self.assertEqual(resultado[0]["escola"], "ESCOLA EXEMPLO OURO")
         self.assertEqual(onee._premio("MENÇÃO HONROSA"), "Menção Honrosa")
 
     def test_recusa_pdf_sem_uma_das_categorias_principais(self):
