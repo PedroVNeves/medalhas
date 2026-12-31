@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
 
-from medalhas.adaptadores.http import imagens, limites
+from medalhas.adaptadores.http import imagens, limites, robos
 from medalhas.adaptadores.http.servidor import Servidor
 from medalhas.adaptadores.sqlite import LeituraSqlite, RepositorioSqlite, gravacao
 from medalhas.aplicacao.gerar_base import gerar_base
@@ -326,6 +326,17 @@ class TestPontaAPonta(unittest.TestCase):
                 status, cab, corpo = self.get("/api/overview")
                 self.assertEqual((status, cab["Cache-Control"]), (429, "no-store"))
                 self.assertGreater(json.loads(corpo)["tente_em_segundos"], 0)
+
+    def test_buscador_confirmado_passa_do_teto_diario_mas_nao_do_limite_por_minuto(self):
+        def pedir(vezes: int) -> list[int]:
+            return [self.get("/sobre")[0] for _ in range(vezes)]
+        cota = {"site": {"quantidade": 4, "janela": 3600, "por_dia": 2}}
+        for confirmado, esperado in ((True, [200, 200, 200, 200, 429]), (False, [200, 200, 429, 429, 429])):
+            with self.subTest(confirmado=confirmado), mock.patch.dict(limites.GRUPOS, cota), \
+                    mock.patch.object(limites, "limitador", limites.Limitador()), \
+                    mock.patch.object(robos, "buscador_confirmado", return_value=confirmado) as conferencia:
+                self.assertEqual(pedir(5), esperado)
+                self.assertEqual(conferencia.call_count, 3)   # só depois de chegar ao teto
 
     def test_pagina_sobre(self):
         status, cab, corpo = self.get("/sobre")

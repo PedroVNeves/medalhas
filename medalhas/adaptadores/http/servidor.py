@@ -17,7 +17,7 @@ from ...dominio import pontuacao
 from ...dominio.enderecos import ALUNO, ESCOLA
 from ...dominio.enderecos import TIPOS as TIPOS_DE_PAGINA
 from ...dominio.ranking import ORDENACOES, TIPOS
-from . import api_v1, imagens, limites, paginas
+from . import api_v1, imagens, limites, paginas, robos
 from .pedido import Pedido
 from .rotas_site import ROTAS
 
@@ -132,6 +132,14 @@ class Handler(BaseHTTPRequestHandler):
                 return ips[max(len(ips) - self.server.saltos_proxy, 0)]
         return self.client_address[0]
 
+    def _consumir(self, grupo: str) -> tuple[bool, dict]:
+        """Gasta uma ficha do IP no grupo. No site, Google e Bing confirmados não têm teto diário; o DNS só é
+        consultado quando o IP chega ao teto."""
+        ip = self._ip()
+        isento = (grupo == "site" and limites.limitador.no_teto_diario(grupo, ip)
+                  and robos.buscador_confirmado(ip, self.headers.get("User-Agent") or ""))
+        return limites.limitador.consumir(grupo, ip, sem_teto_diario=isento)
+
     def _aceita_gzip(self) -> bool:
         """O cliente aceita resposta compactada (Accept-Encoding: gzip)."""
         return "gzip" in (self.headers.get("Accept-Encoding") or "")
@@ -170,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         ip = self._ip()
-        permitido, cabecalhos = limites.limitador.consumir(rota.grupo, ip)
+        permitido, cabecalhos = self._consumir(rota.grupo)
         if not permitido:
             self._recusar(cabecalhos)
             return
@@ -204,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
         """Roda funcao(sessao) com as mesmas proteções da API do site. None se a consulta foi recusada.
 
         pagina=True: a recusa vai como página de erro (quem pediu foi uma pessoa abrindo o endereço)."""
-        permitido, cabecalhos = limites.limitador.consumir("site", self._ip())
+        permitido, cabecalhos = self._consumir("site")
         if not permitido:
             self._pagina_de_erro(429, cabecalhos) if pagina else self._recusar(cabecalhos)
             return None

@@ -467,6 +467,8 @@ funciona por IP:
   use: qualquer um poderia forjar o cabeçalho e fugir do limite. Cada proxy acrescenta um IP à direita do
   cabeçalho e o que vem à esquerda é o que o cliente mandou, então o IP é contado da direita:
   `--proxy-hops N` diz quantos proxies seus há na frente (padrão 1).
+- Google e Bing não têm teto diário no site. O servidor confirma pelo DNS que o IP é deles (`robos.py`): só dizer
+  "Googlebot" no `User-Agent` não basta. O limite por minuto continua valendo.
 - Os contadores ficam na memória de cada instância do servidor: com três no ar, os limites podem triplicar.
 - Parâmetro inválido (400) e id que não existe (404) não gastam a cota.
 

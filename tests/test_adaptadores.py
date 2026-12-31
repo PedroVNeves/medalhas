@@ -8,7 +8,7 @@ from unittest import mock
 
 from medalhas.adaptadores import coletores
 from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, letras, obi, obm, obmep, obq, omif, omm
-from medalhas.adaptadores.http import limites
+from medalhas.adaptadores.http import limites, robos
 from medalhas.adaptadores.http.api_v1 import ParametroInvalido, parametros
 from medalhas.adaptadores.sqlite import conexao
 from medalhas.dominio.olimpiadas import CATALOGO
@@ -566,6 +566,55 @@ class TestLimites(unittest.TestCase):
             self.assertEqual([conexoes.entrar("5.5.5.5") for _ in range(3)], [True, True, False])
             conexoes.sair("5.5.5.5")
             self.assertTrue(conexoes.entrar("5.5.5.5"))
+
+
+class TestBuscadores(unittest.TestCase):
+    """Google e Bing confirmados pelo DNS (simulado)."""
+    GOOGLE = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+    BING = "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+
+    def conferir(self, agente, reverso, volta="192.0.2.1", ip="192.0.2.1"):
+        def nome_reverso(_ip):
+            if isinstance(reverso, Exception):
+                raise reverso
+            return reverso, [], [_ip]
+        with mock.patch.dict(robos._conferidos, clear=True), \
+                mock.patch.object(robos.socket, "gethostbyaddr", side_effect=nome_reverso) as dns, \
+                mock.patch.object(robos.socket, "getaddrinfo", return_value=[(0, 0, 0, "", (volta, 0))]):
+            respostas = {robos.buscador_confirmado(ip, agente) for _ in range(3)}
+            self.assertEqual(len(respostas), 1)
+            return respostas.pop(), dns.call_count
+
+    def test_verdadeiros_sao_confirmados_com_uma_consulta_so(self):
+        self.assertEqual(self.conferir(self.GOOGLE, "crawl-192-0-2-1.googlebot.com"), (True, 1))
+        self.assertEqual(self.conferir(self.BING, "msnbot-192-0-2-1.search.msn.com"), (True, 1))
+        self.assertEqual(self.conferir(self.GOOGLE, "crawl.googlebot.com", "2001:db8::1", "2001:DB8:0::1"), (True, 1))
+
+    def test_falsos_e_falhas_nao_passam(self):
+        for nome, args in {
+            "outro domínio": (self.GOOGLE, "vps.exemplo.com"),
+            "domínio parecido": (self.GOOGLE, "crawl.falsogooglebot.com"),
+            "domínio no meio": (self.GOOGLE, "googlebot.com.exemplo.com"),
+            "nome não volta ao IP": (self.GOOGLE, "crawl.googlebot.com", "198.51.100.7"),
+            "Google dizendo ser Bing": (self.BING, "crawl.googlebot.com"),
+            "DNS falhou": (self.GOOGLE, OSError("sem resposta")),
+        }.items():
+            with self.subTest(nome):
+                self.assertEqual(self.conferir(*args), (False, 1))
+
+    def test_navegador_comum_e_ip_invalido_nem_consultam_o_dns(self):
+        self.assertEqual(self.conferir("Mozilla/5.0 Chrome/159.0.0.0", "crawl.googlebot.com"), (False, 0))
+        self.assertEqual(self.conferir(self.GOOGLE, "crawl.googlebot.com", ip="exemplo.com"), (False, 0))
+
+    def test_dns_lento_nao_segura_a_resposta(self):
+        import threading
+        solta = threading.Event()
+        try:
+            with mock.patch.dict(robos._conferidos, clear=True), mock.patch.object(robos, "ESPERA_DNS", 0.05), \
+                    mock.patch.object(robos.socket, "gethostbyaddr", side_effect=lambda _ip: solta.wait(5)):
+                self.assertFalse(robos.buscador_confirmado("192.0.2.1", self.GOOGLE))
+        finally:
+            solta.set()
 
 
 class SessaoFalsa:

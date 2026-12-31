@@ -84,10 +84,17 @@ class Limitador:
             self._recusas.pop(ip, None)
 
     # ------------------------------------------------ cota por grupo
-    def consumir(self, grupo: str, ip: str) -> tuple[bool, dict]:
+    def no_teto_diario(self, grupo: str, ip: str) -> bool:
+        """O IP já gastou o teto diário do grupo."""
+        por_dia = GRUPOS[grupo]["por_dia"]
+        with self._lock:
+            dia = self._dia.get((grupo, ip))
+            return bool(por_dia and dia and dia[0] == _hoje() and dia[1] >= por_dia)
+
+    def consumir(self, grupo: str, ip: str, sem_teto_diario: bool = False) -> tuple[bool, dict]:
         """Gasta uma ficha. Devolve (permitido, cabeçalhos X-RateLimit-* / Retry-After)."""
         g = GRUPOS[grupo]
-        qtd, janela, por_dia = g["quantidade"], g["janela"], g["por_dia"]
+        qtd, janela, por_dia = g["quantidade"], g["janela"], None if sem_teto_diario else g["por_dia"]
         agora, hoje, chave = time.monotonic(), _hoje(), (grupo, ip)
         por = "min" if janela == 60 else "h" if janela == 3600 else f"{janela}s"
         cab = {"X-RateLimit-Limit": f"{qtd}/{por}" + (f", {por_dia}/dia" if por_dia else "")}
