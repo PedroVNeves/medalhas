@@ -155,10 +155,27 @@ def _registros_layout(pagina, ano: int) -> list[dict]:
             if not cabecalho:
                 continue
 
+            # Em várias páginas, a primeira coluna (ícone) fica vazia nas linhas de dados.
+            # O pypdf então remove o espaço inicial que existe no cabeçalho, deslocando
+            # todas as colunas para a esquerda. Alinha a linha pelo início da categoria.
+            inicio_categoria = re.match(
+                r"\\s*(OURO|PRATA|BRONZE|MEN[CÇ][AÃ]O(?:\\s+HONROSA)?)\\b",
+                linha,
+                re.IGNORECASE,
+            )
+            if not inicio_categoria:
+                continue
+            deslocamento = cabecalho[0][0] - inicio_categoria.start(1)
             celulas = {}
             for indice, (inicio, campo) in enumerate(cabecalho):
                 fim = cabecalho[indice + 1][0] if indice + 1 < len(cabecalho) else None
-                celulas[campo] = linha[inicio:fim].strip() if inicio < len(linha) else ""
+                inicio_ajustado = max(0, inicio - deslocamento)
+                fim_ajustado = max(0, fim - deslocamento) if fim is not None else None
+                celulas[campo] = (
+                    linha[inicio_ajustado:fim_ajustado].strip()
+                    if inicio_ajustado < len(linha) else ""
+                )
+            celulas["premio"] = inicio_categoria.group(1)
             medalha = _premio(celulas.get("premio", ""))
             nome = re.sub(r"\s+", " ", celulas.get("nome", "")).strip(" .")
             if not medalha or not nome:
