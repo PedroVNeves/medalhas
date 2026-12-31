@@ -120,7 +120,10 @@ def _registros_layout(pagina, ano: int) -> list[dict]:
             )
             posicoes = []
             for campo, rotulo in rotulos:
-                achado = re.search(re.escape(rotulo), normalizada)
+                # As posições precisam ser medidas na linha original: normalizar() reduz
+                # sequências de espaços e desloca os índices usados para recortar as colunas.
+                padrao = r"\\s+".join(re.escape(palavra) for palavra in rotulo.split())
+                achado = re.search(padrao, linha, re.IGNORECASE)
                 if achado:
                     posicoes.append((achado.start(), campo))
             if len(posicoes) >= 5:
