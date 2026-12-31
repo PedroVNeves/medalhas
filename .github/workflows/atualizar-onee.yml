@@ -1,0 +1,97 @@
+name: Atualizar base com resultados da ONEE
+
+on:
+  schedule:
+    # Verifica semanalmente se a organização publicou uma nova lista completa em PDF.
+    - cron: "17 13 * * 2"
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/onee-automatica
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atualizar-onee-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  atualizar-base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependências
+        run: pip install -r requirements.txt pypdf
+      - name: Executar suíte completa antes da coleta
+        run: python -m unittest discover -s tests -v
+      - name: Atualizar a base a partir das fontes oficiais
+        run: python build_db.py --refresh --sem-mencoes-obmep
+      - name: Validar registros da ONEE e gerar resumo
+        run: |
+          python - <<'PY'
+          import os
+          import sqlite3
+          from pathlib import Path
+
+          db = Path("data/medalhas.db")
+          if not db.is_file():
+              raise SystemExit("A base não foi gerada.")
+
+          con = sqlite3.connect(db)
+          con.row_factory = sqlite3.Row
+          anos = list(con.execute("""
+              SELECT ano, COUNT(*) AS premiacoes,
+                     COUNT(DISTINCT aluno_id) AS perfis
+              FROM medalhas
+              WHERE competicao = 'ONEE'
+              GROUP BY ano ORDER BY ano
+          """))
+          if not anos or 2025 not in {row["ano"] for row in anos}:
+              raise SystemExit("Nenhum registro da edição oficial de 2025 da ONEE foi encontrado.")
+
+          categorias = {
+              row["medalha"] for row in con.execute("""
+                  SELECT medalha FROM medalhas
+                  WHERE competicao = 'ONEE'
+                  GROUP BY medalha
+              """)
+          }
+          obrigatorias = {"Ouro", "Prata", "Bronze"}
+          if not obrigatorias <= categorias:
+              raise SystemExit(f"Categorias ausentes na base da ONEE: {sorted(obrigatorias - categorias)}")
+
+          total = sum(row["premiacoes"] for row in anos)
+          if total < 5000:
+              raise SystemExit(f"A coleta parece incompleta: apenas {total} premiações da ONEE.")
+
+          linhas = [
+              "## Atualização automática da ONEE",
+              "",
+              "| Edição | Premiações | Perfis |",
+              "|---:|---:|---:|",
+          ]
+          linhas.extend(
+              f"| {row['ano']} | {row['premiacoes']} | {row['perfis']} |"
+              for row in anos
+          )
+          linhas.extend(["", f"**Total: {total} premiações em {len(anos)} edições.**", ""])
+          resumo = "\\n".join(linhas)
+          print(resumo)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as arquivo:
+              arquivo.write(resumo)
+          PY
+      - name: Armazenar base atualizada como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: medalhas-db-onee-atualizada
+          path: data/medalhas.db
+          if-no-files-found: error
+          retention-days: 30
