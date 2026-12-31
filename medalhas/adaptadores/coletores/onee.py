@@ -122,7 +122,7 @@ def _registros_layout(pagina, ano: int) -> list[dict]:
             for campo, rotulo in rotulos:
                 # As posições precisam ser medidas na linha original: normalizar() reduz
                 # sequências de espaços e desloca os índices usados para recortar as colunas.
-                padrao = r"\\s+".join(re.escape(palavra) for palavra in rotulo.split())
+                padrao = r"\s+".join(re.escape(palavra) for palavra in rotulo.split())
                 achado = re.search(padrao, linha, re.IGNORECASE)
                 if achado:
                     posicoes.append((achado.start(), campo))
@@ -137,7 +137,7 @@ def _registros_layout(pagina, ano: int) -> list[dict]:
             fim = cabecalho[indice + 1][0] if indice + 1 < len(cabecalho) else None
             celulas[campo] = linha[inicio:fim].strip() if inicio < len(linha) else ""
         medalha = _premio(celulas.get("premio", ""))
-        nome = re.sub(r"\\s+", " ", celulas.get("nome", "")).strip(" .")
+        nome = re.sub(r"\s+", " ", celulas.get("nome", "")).strip(" .")
         if not medalha or not nome:
             continue
         registros.append({
@@ -183,7 +183,7 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
                 continue
             celulas = _separar_colunas(trechos_linha, cabecalho)
             medalha = _premio(celulas.get("premio", ""))
-            nome = re.sub(r"\\s+", " ", celulas.get("nome", "")).strip(" .")
+            nome = re.sub(r"\s+", " ", celulas.get("nome", "")).strip(" .")
             if not medalha or not nome:
                 continue
             registros_geometricos.append({
