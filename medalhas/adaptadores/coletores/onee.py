@@ -159,7 +159,7 @@ def _registros_layout(pagina, ano: int) -> list[dict]:
             # O pypdf então remove o espaço inicial que existe no cabeçalho, deslocando
             # todas as colunas para a esquerda. Alinha a linha pelo início da categoria.
             inicio_categoria = re.match(
-                r"\s*(OURO|PRATA|BRONZE|MEN[CÇ][AÃ]O(?:\s+HONROSA)?)\b",
+                r"\s*(?:[^\w\s]+\s*)?(OURO|PRATA|BRONZE|MEN[CÇ][AÃ]O(?:\s+HONROSA)?)\b",
                 linha,
                 re.IGNORECASE,
             )
