@@ -676,6 +676,25 @@ class TestONEE(unittest.TestCase):
         self.assertEqual(resultado[0]["escola"], "ESCOLA EXEMPLO OURO")
         self.assertEqual(onee._premio("MENÇÃO HONROSA"), "Menção Honrosa")
 
+    def test_fallback_layout_le_pdf_quando_visitor_nao_separa_os_trechos(self):
+        class PaginaLayout:
+            def extract_text(self, extraction_mode=None):
+                self.assertion_mode = extraction_mode
+                return (
+                    "ICONE CATEGORIA NOME DO ESTUDANTE ESCOLA DO ESTUDANTE PROFESSOR ASSOCIADO CIDADE UF\\n"
+                    "      OURO     ALUNO OURO             ESCOLA OURO              PROF OURO              FORTALEZA CE\\n"
+                    "      PRATA    ALUNO PRATA            ESCOLA PRATA             PROF PRATA             SOBRAL CE\\n"
+                    "      BRONZE   ALUNO BRONZE           ESCOLA BRONZE            PROF BRONZE            TIANGUA CE"
+                )
+
+        pagina = PaginaLayout()
+        with mock.patch.object(onee, "linhas", return_value=[]):
+            resultado = onee.ler_pdf([pagina], 2025)
+        self.assertEqual([r["medalha"] for r in resultado], ["Ouro", "Prata", "Bronze"])
+        self.assertEqual(resultado[0]["nome"], "ALUNO OURO")
+        self.assertEqual(resultado[0]["uf"], "CE")
+        self.assertEqual(pagina.assertion_mode, "layout")
+
     def test_recusa_pdf_sem_uma_das_categorias_principais(self):
         posicionadas = self.linhas_pdf_2025()[:-1]
         with mock.patch.object(onee, "linhas", return_value=posicionadas):
