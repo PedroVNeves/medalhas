@@ -91,13 +91,84 @@ def _uf(valor: str | None) -> str | None:
     return UF_POR_NOME.get(normalizar(valor))
 
 
-def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
-    """Extrai os estudantes medalhistas de um PDF oficial da ONEE.
+def _registros_layout(pagina, ano: int) -> list[dict]:
+    """Fallback usando a extração em layout do pypdf, que preserva o alinhamento das colunas.
 
-    As colunas mudam de largura ao longo do documento; por isso a leitura usa as coordenadas do cabeçalho de
-    cada página. O professor associado é ignorado: o Medalhas registra apenas a premiação do estudante.
+    Em alguns PDFs o visitor_text entrega uma linha inteira como um único trecho, sem coordenadas
+    individuais por coluna. Nesse caso a leitura geométrica não consegue identificar o cabeçalho.
+    O modo layout reconstrói a grade textual e permite usar as posições dos rótulos do cabeçalho.
     """
+    try:
+        texto = pagina.extract_text(extraction_mode="layout")
+    except (TypeError, ValueError, NotImplementedError):
+        return []
+    if not texto:
+        return []
+
     registros = []
+    cabecalho = None
+    for linha in texto.splitlines():
+        normalizada = normalizar(linha)
+        if "CATEGORIA" in normalizada and "NOME DO ESTUDANTE" in normalizada:
+            rotulos = (
+                ("premio", "CATEGORIA"),
+                ("nome", "NOME DO ESTUDANTE"),
+                ("escola", "ESCOLA DO ESTUDANTE"),
+                ("professor", "PROFESSOR ASSOCIADO"),
+                ("municipio", "CIDADE"),
+                ("uf", "UF"),
+            )
+            posicoes = []
+            for campo, rotulo in rotulos:
+                achado = re.search(re.escape(rotulo), normalizada)
+                if achado:
+                    posicoes.append((achado.start(), campo))
+            if len(posicoes) >= 5:
+                cabecalho = sorted(posicoes)
+            continue
+        if not cabecalho:
+            continue
+
+        celulas = {}
+        for indice, (inicio, campo) in enumerate(cabecalho):
+            fim = cabecalho[indice + 1][0] if indice + 1 < len(cabecalho) else None
+            celulas[campo] = linha[inicio:fim].strip() if inicio < len(linha) else ""
+        medalha = _premio(celulas.get("premio", ""))
+        nome = re.sub(r"\\s+", " ", celulas.get("nome", "")).strip(" .")
+        if not medalha or not nome:
+            continue
+        registros.append({
+            "nome": nome,
+            "escola": celulas.get("escola") or None,
+            "municipio": celulas.get("municipio") or None,
+            "uf": _uf(celulas.get("uf")),
+            "premio": celulas.get("premio") or medalha,
+            "medalha": medalha,
+        })
+    return registros
+
+
+def _validar_registros(registros: list[dict], ano: int) -> list[dict]:
+    if not registros:
+        raise LookupError(f"ONEE {ano}: nenhum medalhista foi reconhecido no PDF")
+    categorias = {registro["medalha"] for registro in registros}
+    faltantes = {OURO, PRATA, BRONZE} - categorias
+    if faltantes:
+        raise LookupError(
+            f"ONEE {ano}: o PDF não contém todas as categorias de medalhas; ausentes: {sorted(faltantes)}"
+        )
+    return registros
+
+
+def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
+    """Extrai estudantes do PDF, comparando leitura geométrica e extração em layout.
+
+    O arquivo pode ser exportado com os campos de cada linha em um único bloco de texto. A leitura
+    geométrica continua sendo preferida quando recupera mais registros; o fallback em layout cobre
+    páginas nas quais o pypdf não separa os campos em trechos posicionados.
+    """
+    registros_geometricos = []
+    registros_layout = []
     for pagina in paginas_do_pdf:
         cabecalho = {}
         for _, trechos_linha in linhas(pagina):
@@ -109,10 +180,10 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
                 continue
             celulas = _separar_colunas(trechos_linha, cabecalho)
             medalha = _premio(celulas.get("premio", ""))
-            nome = re.sub(r"\s+", " ", celulas.get("nome", "")).strip(" .")
+            nome = re.sub(r"\\s+", " ", celulas.get("nome", "")).strip(" .")
             if not medalha or not nome:
                 continue
-            registros.append({
+            registros_geometricos.append({
                 "nome": nome,
                 "escola": celulas.get("escola") or None,
                 "municipio": celulas.get("municipio") or None,
@@ -120,17 +191,11 @@ def ler_pdf(paginas_do_pdf, ano: int) -> list[dict]:
                 "premio": celulas.get("premio") or medalha,
                 "medalha": medalha,
             })
+        registros_layout.extend(_registros_layout(pagina, ano))
 
-    if not registros:
-        raise LookupError(f"ONEE {ano}: nenhum medalhista foi reconhecido no PDF")
-    categorias = {registro["medalha"] for registro in registros}
-    faltantes = {OURO, PRATA, BRONZE} - categorias
-    if faltantes:
-        raise LookupError(
-            f"ONEE {ano}: o PDF não contém todas as categorias de medalhas; ausentes: {sorted(faltantes)}"
-        )
-    return registros
-
+    # A extração em layout pode ser mais completa quando o PDF agrupa a linha inteira num único trecho.
+    registros = registros_layout if len(registros_layout) > len(registros_geometricos) else registros_geometricos
+    return _validar_registros(registros, ano)
 
 def _pdfs_no_indice(pagina: str) -> dict[int, str]:
     """Lê anexos PDF de medalhistas no índice público de mídias oficial do WordPress."""
