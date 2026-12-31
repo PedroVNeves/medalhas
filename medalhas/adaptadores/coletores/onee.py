@@ -47,26 +47,46 @@ def _premio(valor: str) -> str | None:
 
 
 def _colunas_cabecalho(trechos_linha: list[tuple[float, str]]) -> dict[str, float]:
-    """Mapeia as colunas do PDF pelas posições dos cabeçalhos, sem depender da ordem do texto extraído."""
+    """Mapeia cabeçalhos mesmo quando o PDF separa um rótulo em vários trechos de texto."""
+    tokens = []
+    for x, texto in sorted(trechos_linha):
+        tokens.extend((x, palavra) for palavra in re.findall(r"[A-Z0-9]+", normalizar(texto)))
+
+    rotulos = {
+        "premio": (("CATEGORIA",), ("PREMIACAO",)),
+        "nome": (("NOME", "DO", "ESTUDANTE"), ("NOME", "ESTUDANTE")),
+        "escola": (("ESCOLA", "DO", "ESTUDANTE"), ("ESCOLA", "ESTUDANTE")),
+        "professor": (("PROFESSOR", "ASSOCIADO"), ("PROFESSOR",)),
+        "municipio": (("CIDADE",), ("MUNICIPIO",)),
+        "uf": (("UF",), ("ESTADO",)),
+    }
+
     resultado = {}
-    for x, texto in trechos_linha:
-        t = normalizar(texto).strip(" :.")
-        if t in {"ICONE", "ÍCONE"}:
-            resultado["icone"] = x
-        elif t in {"CATEGORIA", "PREMIACAO"}:
-            resultado["premio"] = x
-        elif "NOME" in t and "ESTUDANTE" in t:
-            resultado["nome"] = x
-        elif "ESCOLA" in t and "ESTUDANTE" in t:
-            resultado["escola"] = x
-        elif "PROFESSOR" in t:
-            resultado["professor"] = x
-        elif t in {"CIDADE", "MUNICIPIO"}:
-            resultado["municipio"] = x
-        elif t in {"UF", "ESTADO"}:
-            resultado["uf"] = x
+    palavras = [palavra for _, palavra in tokens]
+    for campo, alternativas in rotulos.items():
+        for rotulo in alternativas:
+            tamanho = len(rotulo)
+            inicio = next(
+                (i for i in range(len(palavras) - tamanho + 1)
+                 if tuple(palavras[i:i + tamanho]) == rotulo),
+                None,
+            )
+            if inicio is not None:
+                resultado[campo] = tokens[inicio][0]
+                break
+
     obrigatorias = {"premio", "nome", "escola", "municipio", "uf"}
-    return resultado if obrigatorias <= resultado.keys() else {}
+    if not obrigatorias <= resultado.keys():
+        return {}
+
+    # Se todos os rótulos vieram dentro de um único trecho, não há coordenadas suficientes
+    # para separar as colunas. Nesse caso, a extração textual em layout é mais segura.
+    posicoes = sorted((x, campo) for campo, x in resultado.items())
+    if len({x for x, _ in posicoes}) != len(posicoes):
+        return {}
+    if any(atual[0] <= anterior[0] for anterior, atual in zip(posicoes, posicoes[1:])):
+        return {}
+    return resultado
 
 
 def _separar_colunas(
@@ -92,64 +112,72 @@ def _uf(valor: str | None) -> str | None:
 
 
 def _registros_layout(pagina, ano: int) -> list[dict]:
-    """Fallback usando a extração em layout do pypdf, que preserva o alinhamento das colunas.
+    """Extrai a tabela preservando as colunas; tenta layout e, se necessário, texto simples.
 
-    Em alguns PDFs o visitor_text entrega uma linha inteira como um único trecho, sem coordenadas
-    individuais por coluna. Nesse caso a leitura geométrica não consegue identificar o cabeçalho.
-    O modo layout reconstrói a grade textual e permite usar as posições dos rótulos do cabeçalho.
+    Alguns PDFs fragmentam os rótulos ou fazem o modo layout do pypdf falhar. A segunda
+    tentativa usa a extração textual padrão, que também preserva o espaçamento em vários
+    documentos exportados como tabelas.
     """
-    try:
-        texto = pagina.extract_text(extraction_mode="layout")
-    except (AttributeError, TypeError, ValueError, NotImplementedError):
-        return []
-    if not texto:
-        return []
-
-    registros = []
-    cabecalho = None
-    for linha in texto.splitlines():
-        normalizada = normalizar(linha)
-        if "CATEGORIA" in normalizada and "NOME DO ESTUDANTE" in normalizada:
-            rotulos = (
-                ("premio", "CATEGORIA"),
-                ("nome", "NOME DO ESTUDANTE"),
-                ("escola", "ESCOLA DO ESTUDANTE"),
-                ("professor", "PROFESSOR ASSOCIADO"),
-                ("municipio", "CIDADE"),
-                ("uf", "UF"),
-            )
-            posicoes = []
-            for campo, rotulo in rotulos:
-                # As posições precisam ser medidas na linha original: normalizar() reduz
-                # sequências de espaços e desloca os índices usados para recortar as colunas.
-                padrao = r"\s+".join(re.escape(palavra) for palavra in rotulo.split())
-                achado = re.search(padrao, linha, re.IGNORECASE)
-                if achado:
-                    posicoes.append((achado.start(), campo))
-            if len(posicoes) >= 5:
-                cabecalho = sorted(posicoes)
+    melhor = []
+    for modo in ("layout", "texto"):
+        try:
+            texto = pagina.extract_text(extraction_mode="layout") if modo == "layout" else pagina.extract_text()
+        except (AttributeError, TypeError, ValueError, NotImplementedError):
             continue
-        if not cabecalho:
+        if not texto:
             continue
 
-        celulas = {}
-        for indice, (inicio, campo) in enumerate(cabecalho):
-            fim = cabecalho[indice + 1][0] if indice + 1 < len(cabecalho) else None
-            celulas[campo] = linha[inicio:fim].strip() if inicio < len(linha) else ""
-        medalha = _premio(celulas.get("premio", ""))
-        nome = re.sub(r"\s+", " ", celulas.get("nome", "")).strip(" .")
-        if not medalha or not nome:
-            continue
-        registros.append({
-            "nome": nome,
-            "escola": celulas.get("escola") or None,
-            "municipio": celulas.get("municipio") or None,
-            "uf": _uf(celulas.get("uf")),
-            "premio": celulas.get("premio") or medalha,
-            "medalha": medalha,
-        })
-    return registros
+        registros = []
+        cabecalho = None
+        for linha in texto.splitlines():
+            normalizada = normalizar(linha)
+            tem_categoria = re.search(r"\\bCATEGORIA\\b", normalizada)
+            tem_nome = re.search(r"\\bNOME\\s+DO\\s+ESTUDANTE\\b", normalizada)
+            if tem_categoria and tem_nome:
+                rotulos = (
+                    ("premio", "CATEGORIA"),
+                    ("nome", "NOME DO ESTUDANTE"),
+                    ("escola", "ESCOLA DO ESTUDANTE"),
+                    ("professor", "PROFESSOR ASSOCIADO"),
+                    ("municipio", "CIDADE"),
+                    ("uf", "UF"),
+                )
+                posicoes = []
+                for campo, rotulo in rotulos:
+                    # Medir na linha original preserva os índices usados para recortar as colunas.
+                    padrao = r"\\s+".join(re.escape(palavra) for palavra in rotulo.split())
+                    achado = re.search(padrao, linha, re.IGNORECASE)
+                    if achado:
+                        posicoes.append((achado.start(), campo))
+                if len(posicoes) >= 5:
+                    cabecalho = sorted(posicoes)
+                continue
+            if not cabecalho:
+                continue
 
+            celulas = {}
+            for indice, (inicio, campo) in enumerate(cabecalho):
+                fim = cabecalho[indice + 1][0] if indice + 1 < len(cabecalho) else None
+                celulas[campo] = linha[inicio:fim].strip() if inicio < len(linha) else ""
+            medalha = _premio(celulas.get("premio", ""))
+            nome = re.sub(r"\\s+", " ", celulas.get("nome", "")).strip(" .")
+            if not medalha or not nome:
+                continue
+            registros.append({
+                "nome": nome,
+                "escola": celulas.get("escola") or None,
+                "municipio": celulas.get("municipio") or None,
+                "uf": _uf(celulas.get("uf")),
+                "premio": celulas.get("premio") or medalha,
+                "medalha": medalha,
+            })
+
+        if len(registros) > len(melhor):
+            melhor = registros
+        if melhor and modo == "layout" and len(melhor) >= len(registros):
+            # Ainda tentamos texto simples abaixo somente quando layout não encontrou registros.
+            break
+    return melhor
 
 def _validar_registros(registros: list[dict], ano: int) -> list[dict]:
     if not registros:
