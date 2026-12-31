@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from medalhas.adaptadores import coletores
-from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, letras, obi, obm, obmep, obq, omif, omm
+from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, letras, obi, obm, obmep, obq, omif, omm, onee
 from medalhas.adaptadores.http import limites
 from medalhas.adaptadores.http.api_v1 import ParametroInvalido, parametros
 from medalhas.adaptadores.sqlite import conexao
@@ -627,6 +627,106 @@ class TestRevisao(unittest.TestCase):
                   "<table><tr><th>Name</th><th>Team</th><th>Award</th></tr>"
                   "<tr><td>Ana Lima</td><td>Brazil</td><td>Gold</td></tr></table>")
         self.assertEqual([r["nome"] for r in ioai.ler_resultados(pagina)], ["Ana Lima"])
+
+
+class TestONEE(unittest.TestCase):
+    """Leitura da relação oficial de medalhistas da ONEE e descoberta de novas edições."""
+
+    @staticmethod
+    def linhas_pdf_2025():
+        """Trecho de três categorias copiado da tabela oficial de medalhistas ONEE 2025."""
+        cabecalho = [
+            (20, "ICONE"), (95, "CATEGORIA"), (230, "NOME DO ESTUDANTE"),
+            (410, "ESCOLA DO ESTUDANTE"), (630, "PROFESSOR ASSOCIADO"),
+            (860, "CIDADE"), (1020, "UF"),
+        ]
+        linhas = [
+            [(20, "🥇"), (95, "OURO"), (230, "AARHON VINICIUS SOUZA DA SILVA"),
+             (410, "ESC EST PROF AFONSO ARINOS DE MELO FRANCO"),
+             (630, "JOSICLEIDE NAHUM PELAES"), (860, "SANTANA"), (1020, "AMAPA")],
+            [(20, "🥈"), (95, "PRATA"), (230, "CARLOS GABRIEL BRITO FREIRE"),
+             (410, "U E FREI HELODORIO"), (630, "KATIA MARIA FURTADO CALDAS"),
+             (860, "TERESINA"), (1020, "PIAUI")],
+            [(20, "🥉"), (95, "BRONZE"), (230, "ANTONIO DE OLIVEIRA SANTOS"),
+             (410, "COLEGIO SAGRADO CORACAO DE JESUS"),
+             (630, "ANTONY DAVID DE JESUS SANTOS"), (860, "ITABAIANA"), (1020, "SERGIPE")],
+        ]
+        return [(0, cabecalho), *[(i * 10 + 10, linha) for i, linha in enumerate(linhas)]]
+
+    def test_le_trecho_real_do_pdf_oficial_com_as_tres_medalhas(self):
+        posicionadas = self.linhas_pdf_2025()
+        with mock.patch.object(onee, "linhas", return_value=posicionadas):
+            resultado = onee.ler_pdf([object()], 2025)
+
+        self.assertEqual(
+            [(r["nome"], r["medalha"], r["municipio"], r["uf"]) for r in resultado],
+            [
+                ("AARHON VINICIUS SOUZA DA SILVA", "Ouro", "SANTANA", "AP"),
+                ("CARLOS GABRIEL BRITO FREIRE", "Prata", "TERESINA", "PI"),
+                ("ANTONIO DE OLIVEIRA SANTOS", "Bronze", "ITABAIANA", "SE"),
+            ],
+        )
+        self.assertEqual(resultado[0]["escola"], "ESC EST PROF AFONSO ARINOS DE MELO FRANCO")
+
+    def test_recusa_pdf_sem_uma_das_categorias_principais(self):
+        posicionadas = self.linhas_pdf_2025()[:-1]
+        with mock.patch.object(onee, "linhas", return_value=posicionadas):
+            with self.assertRaisesRegex(LookupError, "não contém todas as categorias"):
+                onee.ler_pdf([object()], 2025)
+
+    def test_descobre_nova_edicao_em_pdf_oficial_do_indice_de_midias(self):
+        indice = [
+            {
+                "title": {"rendered": "ONEE 2027 - Medalhistas"},
+                "slug": "onee-2027-medalhistas",
+                "source_url": "https://onee.org.br/wp-content/uploads/2027/10/2027_ONEE_MEDALHISTAS.pdf",
+            },
+            {
+                "title": {"rendered": "Professores premiados ONEE 2027"},
+                "slug": "onee-2027-professores-premiados",
+                "source_url": "https://onee.org.br/wp-content/uploads/2027/10/2027_ONEE_PROFESSORES.pdf",
+            },
+            {
+                "title": {"rendered": "ONEE 2027 - Medalhistas"},
+                "slug": "onee-2027-medalhistas",
+                "source_url": "https://exemplo.org/2027_ONEE_MEDALHISTAS.pdf",
+            },
+        ]
+        with mock.patch.object(onee, "baixar", return_value=__import__("json").dumps(indice)):
+            resultado = onee.edicoes(log=lambda _: None)
+
+        self.assertEqual(resultado[2025], onee.RESULTADOS[2025])
+        self.assertEqual(
+            resultado[2027],
+            "https://onee.org.br/wp-content/uploads/2027/10/2027_ONEE_MEDALHISTAS.pdf",
+        )
+        self.assertNotIn(2026, resultado)
+
+    def test_coletor_preserva_fonte_e_nao_inventa_nivel_ou_nota(self):
+        registro = {
+            "nome": "ALUNO DE TESTE",
+            "escola": "ESCOLA DE TESTE",
+            "municipio": "FORTALEZA",
+            "uf": "CE",
+            "premio": "OURO",
+            "medalha": "Ouro",
+        }
+        with (
+            mock.patch.object(onee, "edicoes", return_value={2025: onee.RESULTADOS[2025]}),
+            mock.patch.object(onee, "baixar_bytes", return_value=b"%PDF-falso"),
+            mock.patch.object(onee, "paginas", return_value=[object()]),
+            mock.patch.object(onee, "ler_pdf", return_value=[registro]),
+            mock.patch.object(onee, "registrar_periodo"),
+        ):
+            resultado = onee.coletar(log=lambda _: None)
+
+        self.assertEqual(len(resultado), 1)
+        self.assertEqual(resultado[0]["competicao"], "ONEE")
+        self.assertEqual(resultado[0]["ano"], 2025)
+        self.assertEqual(resultado[0]["uf"], "CE")
+        self.assertIsNone(resultado[0]["nivel"])
+        self.assertIsNone(resultado[0]["pontos"])
+        self.assertEqual(resultado[0]["fonte"], onee.RESULTADOS[2025])
 
 
 class TestDownload(unittest.TestCase):
