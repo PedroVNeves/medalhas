@@ -657,7 +657,7 @@ class TestONEE(unittest.TestCase):
         olimp = CATALOGO["ONEE"]
         self.assertEqual(olimp.nome, "Olimpíada Nacional de Eficiência Energética")
         self.assertEqual(olimp.area, "Energia")
-        self.assertEqual(olimp.escala, "OBMEP")
+        self.assertEqual(olimp.escala, "REGIONAL")
         self.assertIsNone(olimp.tabela_impa)
 
     def test_le_trecho_real_do_pdf_oficial_com_as_tres_medalhas(self):
