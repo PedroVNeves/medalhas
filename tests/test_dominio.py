@@ -712,6 +712,9 @@ class TestRevisao(unittest.TestCase):
         self.assertEqual(pontuacao.pontos_site("OITM", "Menção Honrosa"), 8)
         self.assertEqual([pontuacao.pontos_site("OMM", m) for m in ("Ouro", "Prata", "Bronze", "Menção Honrosa")],
                          [80, 48, 24, 8])
+        self.assertEqual(pontuacao.buscar("ONEE").escala, "REGIONAL")
+        self.assertEqual([pontuacao.pontos_site("ONEE", m) for m in ("Ouro", "Prata", "Bronze", "Menção Honrosa")],
+                         [80, 48, 24, 8])
         self.assertEqual(pontuacao.pontos_site("OITM", "Elas em Destaque"), pontuacao.pontos_site("OITM", "Bronze"))
         self.assertEqual(pontuacao.pontos_impa("OBI", "Menção Honrosa"), 0)   # a tabela do edital não muda
 
