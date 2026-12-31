@@ -83,7 +83,7 @@ jobs:
               for row in anos
           )
           linhas.extend(["", f"**Total: {total} premiações em {len(anos)} edições.**", ""])
-          resumo = "\\n".join(linhas)
+          resumo = "\n".join(linhas)
           print(resumo)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as arquivo:
               arquivo.write(resumo)
