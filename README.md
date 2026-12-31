@@ -288,14 +288,14 @@ conferidas ao importar o módulo):
 | Degrau | Olimpíadas | Ouro | Prata | Bronze | Menção |
 |---|---|---|---|---|---|
 | Entrada | Galois-Noether | 20 | 12 | 6 | 2 |
-| Regional | Itabirana ("Elas em Destaque" vale bronze), OMM, ONEE | 80 | 48 | 24 | 8 |
+| Regional | Itabirana ("Elas em Destaque" vale bronze), OMM | 80 | 48 | 24 | 8 |
 | OBMEP | OBMEP, OBI, OBQ, OMIF, Maio, OMOP, TM², Jacob Palis, Elon Lages Lima | 100 | 60 | 30 | 10 |
 | OBM | OBM, OMCPLP, IGO, IMSC, OIMU, CIIM | 200 | 150 | 110 | 40 |
 | Cone Sul | Cone Sul, PAGMO | 260 | 190 | 140 | 100 |
 | Ibero | Ibero, EGMO, APMO, IMC, EGOI, IOAI | 320 | 240 | 170 | 120 |
 | IMO | IMO | 600 | 400 | 280 | 170 |
 
-A ONEE tem abrangência nacional, mas sua proposta pedagógica é introdutória e aplicada à eficiência energética. Por isso, na pontuação própria do site, ela usa o degrau Regional (80/48/24/8): a escala representa o posicionamento relativo de dificuldade adotado pelo Medalhas, não o alcance geográfico da competição. Essa classificação é uma decisão editorial do projeto, não uma equivalência oficial.
+**ONEE:** é uma olimpíada de abrangência nacional e permanece classificada como nacional no catálogo. Apenas para o cálculo da pontuação própria do Medalhas, utiliza os valores do degrau Regional (Ouro 80, Prata 48, Bronze 24 e Menção 8), em razão do contexto e da proposta introdutória e aplicada da competição. Essa escolha é uma decisão editorial do projeto, não uma classificação oficial da ONEE.
 
 Regras da escala: ouro OBM = 2× ouro OBMEP; bronze OBM > ouro OBMEP; bronze Ibero > prata OBM; bronze IMO >
 prata Ibero; Cone Sul entre OBM e Ibero; regionais entre a entrada e a OBMEP; em todo degrau a menção honrosa
