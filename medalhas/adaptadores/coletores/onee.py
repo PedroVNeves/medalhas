@@ -131,8 +131,8 @@ def _registros_layout(pagina, ano: int) -> list[dict]:
         cabecalho = None
         for linha in texto.splitlines():
             normalizada = normalizar(linha)
-            tem_categoria = re.search(r"\\bCATEGORIA\\b", normalizada)
-            tem_nome = re.search(r"\\bNOME\\s+DO\\s+ESTUDANTE\\b", normalizada)
+            tem_categoria = re.search(r"\bCATEGORIA\b", normalizada)
+            tem_nome = re.search(r"\bNOME\s+DO\s+ESTUDANTE\b", normalizada)
             if tem_categoria and tem_nome:
                 rotulos = (
                     ("premio", "CATEGORIA"),
@@ -145,7 +145,7 @@ def _registros_layout(pagina, ano: int) -> list[dict]:
                 posicoes = []
                 for campo, rotulo in rotulos:
                     # Medir na linha original preserva os índices usados para recortar as colunas.
-                    padrao = r"\\s+".join(re.escape(palavra) for palavra in rotulo.split())
+                    padrao = r"\s+".join(re.escape(palavra) for palavra in rotulo.split())
                     achado = re.search(padrao, linha, re.IGNORECASE)
                     if achado:
                         posicoes.append((achado.start(), campo))
@@ -160,7 +160,7 @@ def _registros_layout(pagina, ano: int) -> list[dict]:
                 fim = cabecalho[indice + 1][0] if indice + 1 < len(cabecalho) else None
                 celulas[campo] = linha[inicio:fim].strip() if inicio < len(linha) else ""
             medalha = _premio(celulas.get("premio", ""))
-            nome = re.sub(r"\\s+", " ", celulas.get("nome", "")).strip(" .")
+            nome = re.sub(r"\s+", " ", celulas.get("nome", "")).strip(" .")
             if not medalha or not nome:
                 continue
             registros.append({
@@ -174,9 +174,6 @@ def _registros_layout(pagina, ano: int) -> list[dict]:
 
         if len(registros) > len(melhor):
             melhor = registros
-        if melhor and modo == "layout" and len(melhor) >= len(registros):
-            # Ainda tentamos texto simples abaixo somente quando layout não encontrou registros.
-            break
     return melhor
 
 def _validar_registros(registros: list[dict], ano: int) -> list[dict]:
