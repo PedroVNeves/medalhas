@@ -174,6 +174,9 @@ def _registros_layout(pagina, ano: int) -> list[dict]:
 
         if len(registros) > len(melhor):
             melhor = registros
+        if modo == "layout" and registros:
+            # Só recorre ao modo textual quando o layout não conseguiu extrair nenhuma linha.
+            return registros
     return melhor
 
 def _validar_registros(registros: list[dict], ano: int) -> list[dict]:
