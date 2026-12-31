@@ -676,6 +676,24 @@ class TestONEE(unittest.TestCase):
         self.assertEqual(resultado[0]["escola"], "ESCOLA EXEMPLO OURO")
         self.assertEqual(onee._premio("MENÇÃO HONROSA"), "Menção Honrosa")
 
+    def test_cabecalho_geometrico_aceita_rotulos_divididos_em_trechos(self):
+        posicionadas = self.linhas_pdf_2025()
+        posicionadas[0] = (0, [
+            (20, "ICONE"), (95, "CATEGORIA"), (230, "NOME"), (260, "DO"),
+            (285, "ESTUDANTE"), (410, "ESCOLA"), (450, "DO"), (480, "ESTUDANTE"),
+            (630, "PROFESSOR"), (700, "ASSOCIADO"), (860, "CIDADE"), (1020, "UF"),
+        ])
+        with mock.patch.object(onee, "linhas", return_value=posicionadas):
+            resultado = onee.ler_pdf([object()], 2025)
+        self.assertEqual(
+            [(r["nome"], r["medalha"], r["uf"]) for r in resultado],
+            [
+                ("ALUNO EXEMPLO OURO", "Ouro", "AP"),
+                ("ALUNO EXEMPLO PRATA", "Prata", "PI"),
+                ("ALUNO EXEMPLO BRONZE", "Bronze", "SE"),
+            ],
+        )
+
     def test_fallback_layout_le_pdf_quando_visitor_nao_separa_os_trechos(self):
         class PaginaLayout:
             def extract_text(self, extraction_mode=None):
@@ -707,6 +725,48 @@ class TestONEE(unittest.TestCase):
         with mock.patch.object(onee, "linhas", return_value=posicionadas):
             with self.assertRaisesRegex(LookupError, "não contém todas as categorias"):
                 onee.ler_pdf([object()], 2025)
+
+    def test_fallback_tenta_texto_simples_quando_layout_falha_e_le_mencao(self):
+        class PaginaTexto:
+            def __init__(self):
+                self.modos = []
+
+            def extract_text(self, extraction_mode=None):
+                self.modos.append(extraction_mode)
+                if extraction_mode == "layout":
+                    raise ValueError("modo layout indisponível nesta página")
+                colunas = [0, 8, 24, 52, 83, 124, 148]
+
+                def linha(valores):
+                    partes = [" "] * 180
+                    for inicio, valor in zip(colunas, valores):
+                        partes[inicio:inicio + len(valor)] = valor
+                    return "".join(partes).rstrip()
+
+                return "\n".join([
+                    linha(["ICONE", "CATEGORIA", "NOME DO ESTUDANTE", "ESCOLA DO ESTUDANTE",
+                           "PROFESSOR ASSOCIADO", "CIDADE", "UF"]),
+                    linha(["", "OURO", "ALUNO OURO", "ESCOLA OURO", "PROF OURO", "FORTALEZA", "CE"]),
+                    linha(["", "PRATA", "ALUNO PRATA", "ESCOLA PRATA", "PROF PRATA", "SOBRAL", "CE"]),
+                    linha(["", "BRONZE", "ALUNO BRONZE", "ESCOLA BRONZE", "PROF BRONZE", "TIANGUA", "CE"]),
+                    linha(["⭐", "MENCAO HONROSA", "ALUNO MENCAO", "ESCOLA MENCAO",
+                           "PROF MENCAO", "TIANGUA", "CE"]),
+                ])
+
+        pagina = PaginaTexto()
+        with mock.patch.object(onee, "linhas", return_value=[]):
+            resultado = onee.ler_pdf([pagina], 2025)
+
+        self.assertEqual(pagina.modos, ["layout", None])
+        self.assertEqual(
+            [(r["nome"], r["medalha"], r["uf"]) for r in resultado],
+            [
+                ("ALUNO OURO", "Ouro", "CE"),
+                ("ALUNO PRATA", "Prata", "CE"),
+                ("ALUNO BRONZE", "Bronze", "CE"),
+                ("ALUNO MENCAO", "Menção Honrosa", "CE"),
+            ],
+        )
 
     def test_descobre_nova_edicao_em_pdf_oficial_do_indice_de_midias(self):
         indice = [
