@@ -20,7 +20,9 @@ GRUPOS = {
     "v1": {"quantidade": 60, "janela": 60, "por_dia": 2000},        # API pública
     # downloads de arquivos: a base inteira tem ~7 MB compactada, e 10 GB/mês é a cota grátis do Hosting
     "exportar": {"quantidade": 5, "janela": 3600, "por_dia": 10},
-    "site": {"quantidade": 600, "janela": 60, "por_dia": None},      # API usada pelas páginas do site
+    # páginas e API usada por elas: abrir um perfil gasta 2. O teto diário barra quem varre o site inteiro
+    # devagar (em dez/2026 um robô fez 96/min por dias) e deixa folga para uma escola que sai por um IP só
+    "site": {"quantidade": 120, "janela": 60, "por_dia": 3000},
 }
 
 ABUSO_REJEICOES = 30      # recusas (429) dentro de ABUSO_JANELA segundos...
@@ -164,12 +166,13 @@ class Conexoes:
 
 def configurar(api_por_minuto: int | None = None, api_por_dia: int | None = None,
                exportacoes_por_hora: int | None = None, site_por_minuto: int | None = None,
-               consultas_simultaneas: int | None = None, conexoes_por_ip: int | None = None) -> None:
+               site_por_dia: int | None = None, consultas_simultaneas: int | None = None,
+               conexoes_por_ip: int | None = None) -> None:
     """Ajusta os limites (None mantém o padrão; 0 remove o limite de cota)."""
     global MAX_CONSULTAS, MAX_CONEXOES_IP, consultas
     for valor, grupo, campo in ((api_por_minuto, "v1", "quantidade"), (api_por_dia, "v1", "por_dia"),
                                 (exportacoes_por_hora, "exportar", "quantidade"),
-                                (site_por_minuto, "site", "quantidade")):
+                                (site_por_minuto, "site", "quantidade"), (site_por_dia, "site", "por_dia")):
         if valor is not None:
             GRUPOS[grupo][campo] = valor if valor > 0 else (None if campo == "por_dia" else SEM_LIMITE)
     if consultas_simultaneas:

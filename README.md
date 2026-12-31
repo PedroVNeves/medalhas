@@ -453,7 +453,7 @@ funciona por IP:
 |---|---|---|---|
 | Consultas à API pública | 60/min e 2000/dia | 429 + `Retry-After` | `--rate-limit`, `--daily-limit` |
 | Exportações (downloads) | 5/hora e 10/dia | 429 + `Retry-After` | `--export-limit` |
-| API usada pelo site | 600/min | 429 + `Retry-After` | `--site-rate-limit` |
+| Páginas e API usada pelo site | 120/min e 3000/dia | 429 + `Retry-After` | `--site-rate-limit`, `--site-daily-limit` |
 | Insistir depois do limite | 30 recusas em 60 s | IP bloqueado por 10 min em todo o site | — |
 | Conexões abertas por IP | 12 (64 no total) | conexão recusada | `--max-connections-per-ip` |
 | Consultas à base ao mesmo tempo | 8 | espera até 10 s, depois 503 | `--max-concurrent` |
@@ -467,6 +467,7 @@ funciona por IP:
   use: qualquer um poderia forjar o cabeçalho e fugir do limite. Cada proxy acrescenta um IP à direita do
   cabeçalho e o que vem à esquerda é o que o cliente mandou, então o IP é contado da direita:
   `--proxy-hops N` diz quantos proxies seus há na frente (padrão 1).
+- Os contadores ficam na memória de cada instância do servidor: com três no ar, os limites podem triplicar.
 - Parâmetro inválido (400) e id que não existe (404) não gastam a cota.
 
 ## Publicar na internet (Firebase Hosting + Cloud Run)

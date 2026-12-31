@@ -313,6 +313,20 @@ class TestPontaAPonta(unittest.TestCase):
         with mock.patch.object(paginas, "tela", side_effect=RuntimeError("bug")):
             self.assertEqual(self.get("/api/v1/olimpiadas")[0], 200)   # a API segue com JSON, sem a página
 
+    def test_recusa_do_site_diz_quando_volta_e_nao_fica_em_cache(self):
+        for por_dia, titulo in ((1, "Limite de visitas do dia"), (None, "Muitas visitas seguidas")):
+            cota = {"quantidade": 1 if por_dia is None else 9, "janela": 3600, "por_dia": por_dia}
+            with self.subTest(por_dia=por_dia), mock.patch.dict(limites.GRUPOS, {"site": cota}), \
+                    mock.patch.object(limites, "limitador", limites.Limitador()):
+                self.assertEqual(self.get("/sobre")[0], 200)
+                status, cab, corpo = self.get("/sobre")
+                self.assertEqual((status, cab["Cache-Control"]), (429, "no-store"))
+                self.assertIn("Retry-After", cab)
+                self.assertIn(titulo, corpo.decode())
+                status, cab, corpo = self.get("/api/overview")
+                self.assertEqual((status, cab["Cache-Control"]), (429, "no-store"))
+                self.assertGreater(json.loads(corpo)["tente_em_segundos"], 0)
+
     def test_pagina_sobre(self):
         status, cab, corpo = self.get("/sobre")
         self.assertEqual(status, 200)

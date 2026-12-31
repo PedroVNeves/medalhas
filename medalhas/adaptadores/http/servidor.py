@@ -26,6 +26,7 @@ CABECALHOS_EXPOSTOS = ("X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Sc
 TEMPO_OCIOSO = 20   # segundos sem enviar/receber dados: derruba conexões lentas de propósito (slowloris)
 COMPACTAR_A_PARTIR = 1024   # bytes; abaixo disso o gzip quase não ganha nada
 TIPOS_COMPACTAVEIS = ("application/json", "text/", "application/javascript", "application/xml")
+SEM_CACHE = {"Cache-Control": "no-store"}   # recusa vale para um IP só: o CDN não pode entregá-la a outra pessoa
 CACHE_NAVEGADOR = 300   # segundos que o navegador reaproveita respostas marcadas com cache_cdn
 
 # Páginas de erro (web/erro.html) para quem abre um endereço do site; a API responde com JSON
@@ -35,6 +36,11 @@ ERROS_DE_PAGINA = {
     503: ("Servidor ocupado", "O Medalhas está atendendo muita gente agora. Tente de novo em alguns segundos."),
     500: ("Algo deu errado", "Tivemos um problema ao montar esta página. Tente de novo; se continuar, avise."),
 }
+
+# 429 quando o limite atingido é o do dia: "espere alguns segundos" seria mentira
+ERRO_TETO_DIARIO = ("Limite de visitas do dia",
+                    "Seu endereço chegou ao limite de páginas por dia. Ele volta a liberar à meia-noite, no horário "
+                    "de Brasília.")
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
@@ -97,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
             mensagem = f"muitas requisições depois do limite: IP bloqueado por {espera} segundo(s)"
         else:
             mensagem = f"limite de consultas atingido; tente de novo em {espera} segundo(s)"
-        self._json({"erro": mensagem, "tente_em_segundos": espera}, 429, cabecalhos)
+        self._json({"erro": mensagem, "tente_em_segundos": espera}, 429, {**cabecalhos, **SEM_CACHE})
 
     def _enviar_download(self, download: api_v1.Download, cabecalhos: dict) -> None:
         """Envia um arquivo de exportação como anexo, com o nº de linhas em X-Total-Rows. Um .gz é enviado
@@ -277,7 +283,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _pagina_de_erro(self, status: int, cabecalhos: dict | None = None) -> None:
         """web/erro.html preenchida com o código, o título e a mensagem do erro (ERROS_DE_PAGINA)."""
-        titulo, mensagem = ERROS_DE_PAGINA[status]
+        cabecalhos = {**(cabecalhos or {}), **SEM_CACHE}
+        teto_diario = cabecalhos.get("X-RateLimit-Scope") == "dia"
+        titulo, mensagem = ERRO_TETO_DIARIO if teto_diario else ERROS_DE_PAGINA[status]
         corpo = ((PASTA_WEB / "erro.html").read_text(encoding="utf-8")
                  .replace("{{codigo}}", str(status)).replace("{{titulo}}", html.escape(titulo))
                  .replace("{{mensagem}}", html.escape(mensagem)))

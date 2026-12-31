@@ -530,6 +530,22 @@ class TestLimites(unittest.TestCase):
         self.assertEqual((ok, cab["X-RateLimit-Scope"]), (False, "min"))
         self.assertTrue(self.limitador.consumir("teste", "2.2.2.2")[0])   # outro IP tem a própria cota
 
+    def test_cota_do_site_por_minuto_e_por_dia(self):
+        relogio = mock.patch.object(limites.time, "monotonic", return_value=0.0)
+        with relogio as agora:
+            minuto = [self.limitador.consumir("site", "1.1.1.1")[0] for _ in range(121)]
+            self.assertEqual((minuto.count(True), minuto[-1]), (120, False))
+            self.assertTrue(self.limitador.consumir("site", "2.2.2.2")[0])
+
+            aceitas = 0
+            for passo in range(4000):   # um pedido por segundo: nunca passa do limite por minuto
+                agora.return_value = 1000.0 + passo
+                permitido, cab = self.limitador.consumir("site", "3.3.3.3")
+                aceitas += permitido
+            self.assertEqual((aceitas, cab["X-RateLimit-Scope"]), (3000, "dia"))
+            self.assertGreater(int(cab["Retry-After"]), 0)
+            self.assertTrue(self.limitador.consumir("site", "2.2.2.2")[0])
+
     def test_teto_diario_vira_a_meia_noite_de_brasilia(self):
         import time
         from datetime import datetime
