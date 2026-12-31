@@ -100,7 +100,7 @@ def _registros_layout(pagina, ano: int) -> list[dict]:
     """
     try:
         texto = pagina.extract_text(extraction_mode="layout")
-    except (TypeError, ValueError, NotImplementedError):
+    except (AttributeError, TypeError, ValueError, NotImplementedError):
         return []
     if not texto:
         return []
