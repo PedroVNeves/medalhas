@@ -720,6 +720,30 @@ class TestONEE(unittest.TestCase):
         self.assertEqual(resultado[0]["uf"], "CE")
         self.assertEqual(pagina.assertion_mode, "layout")
 
+    def test_layout_alinha_colunas_quando_categoria_perde_o_espaco_da_coluna_icone(self):
+        class PaginaSemRecuo:
+            def extract_text(self, extraction_mode=None):
+                if extraction_mode != "layout":
+                    return ""
+                return "\\n".join([
+                    "ICONE CATEGORIA NOME DO ESTUDANTE ESCOLA DO ESTUDANTE PROFESSOR ASSOCIADO CIDADE UF",
+                    "OURO ALUNO OURO ESCOLA OURO PROF OURO FORTALEZA CE",
+                    "PRATA ALUNO PRATA ESCOLA PRATA PROF PRATA SOBRAL CE",
+                    "BRONZE ALUNO BRONZE ESCOLA BRONZE PROF BRONZE TIANGUA CE",
+                ])
+
+        with mock.patch.object(onee, "linhas", return_value=[]):
+            resultado = onee.ler_pdf([PaginaSemRecuo()], 2025)
+
+        self.assertEqual(
+            [(r["nome"], r["escola"], r["municipio"], r["uf"], r["medalha"]) for r in resultado],
+            [
+                ("ALUNO OURO", "ESCOLA OURO", "FORTALEZA", "CE", "Ouro"),
+                ("ALUNO PRATA", "ESCOLA PRATA", "SOBRAL", "CE", "Prata"),
+                ("ALUNO BRONZE", "ESCOLA BRONZE", "TIANGUA", "CE", "Bronze"),
+            ],
+        )
+
     def test_recusa_pdf_sem_uma_das_categorias_principais(self):
         posicionadas = self.linhas_pdf_2025()[:-1]
         with mock.patch.object(onee, "linhas", return_value=posicionadas):
