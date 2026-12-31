@@ -680,12 +680,19 @@ class TestONEE(unittest.TestCase):
         class PaginaLayout:
             def extract_text(self, extraction_mode=None):
                 self.assertion_mode = extraction_mode
-                return (
-                    "ICONE CATEGORIA NOME DO ESTUDANTE ESCOLA DO ESTUDANTE PROFESSOR ASSOCIADO CIDADE UF\\n"
-                    "      OURO     ALUNO OURO             ESCOLA OURO              PROF OURO              FORTALEZA CE\\n"
-                    "      PRATA    ALUNO PRATA            ESCOLA PRATA             PROF PRATA             SOBRAL CE\\n"
-                    "      BRONZE   ALUNO BRONZE           ESCOLA BRONZE            PROF BRONZE            TIANGUA CE"
-                )
+                colunas = [0, 6, 16, 37, 59, 82, 93]
+                def linha(valores):
+                    partes = [" "] * 125
+                    for inicio, valor in zip(colunas, valores):
+                        partes[inicio:inicio + len(valor)] = valor
+                    return "".join(partes).rstrip()
+                return "\\n".join([
+                    linha(["ICONE", "CATEGORIA", "NOME DO ESTUDANTE", "ESCOLA DO ESTUDANTE",
+                           "PROFESSOR ASSOCIADO", "CIDADE", "UF"]),
+                    linha(["", "OURO", "ALUNO OURO", "ESCOLA OURO", "PROF OURO", "FORTALEZA", "CE"]),
+                    linha(["", "PRATA", "ALUNO PRATA", "ESCOLA PRATA", "PROF PRATA", "SOBRAL", "CE"]),
+                    linha(["", "BRONZE", "ALUNO BRONZE", "ESCOLA BRONZE", "PROF BRONZE", "TIANGUA", "CE"]),
+                ])
 
         pagina = PaginaLayout()
         with mock.patch.object(onee, "linhas", return_value=[]):
