@@ -686,7 +686,7 @@ class TestONEE(unittest.TestCase):
                     for inicio, valor in zip(colunas, valores):
                         partes[inicio:inicio + len(valor)] = valor
                     return "".join(partes).rstrip()
-                return "\\n".join([
+                return "\n".join([
                     linha(["ICONE", "CATEGORIA", "NOME DO ESTUDANTE", "ESCOLA DO ESTUDANTE",
                            "PROFESSOR ASSOCIADO", "CIDADE", "UF"]),
                     linha(["", "OURO", "ALUNO OURO", "ESCOLA OURO", "PROF OURO", "FORTALEZA", "CE"]),
