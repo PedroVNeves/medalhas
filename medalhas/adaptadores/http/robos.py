@@ -22,6 +22,12 @@ VALIDADE = 24 * 3600           # quanto tempo a conferência vale
 VALIDADE_FALHA = 10 * 60       # o DNS falhou ou demorou: tenta de novo antes
 MAX_GUARDADOS = 5000
 
+# Identificação usada por um robô que varreu os perfis em dezembro de 2026 (de 72% a 85% dos acessos). É só uma
+# versão velha de navegador, então pode ser uma pessoa: esses acessos dividem uma cota em vez de serem bloqueados.
+# Edge e Opera também trazem "Chrome/145." e ficam fora.
+SUSPEITO = ("windows nt", "chrome/145.")
+OUTROS_NAVEGADORES = ("edg/", "opr/")
+
 _dns = ThreadPoolExecutor(max_workers=2, thread_name_prefix="dns")
 _lock = threading.Lock()
 _conferidos: dict = {}         # (ip, finais) -> (confirmado, instante em que deixa de valer)
@@ -34,6 +40,12 @@ def _confere_no_dns(ip: str, finais: tuple[str, ...]) -> bool:
         return False
     volta = {ipaddress.ip_address(item[4][0]) for item in socket.getaddrinfo(nome, None)}
     return ipaddress.ip_address(ip) in volta
+
+
+def suspeito(agente: str) -> bool:
+    """O User-Agent é o do robô de coleta: Chrome 145 no Windows."""
+    agente = agente.lower()
+    return all(t in agente for t in SUSPEITO) and not any(t in agente for t in OUTROS_NAVEGADORES)
 
 
 def buscador_confirmado(ip: str, agente: str) -> bool:

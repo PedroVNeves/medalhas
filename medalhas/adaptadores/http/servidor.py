@@ -42,6 +42,11 @@ ERRO_TETO_DIARIO = ("Limite de visitas do dia",
                     "Seu endereço chegou ao limite de páginas por dia. Ele volta a liberar à meia-noite, no horário "
                     "de Brasília.")
 
+ERRO_COTA_CONJUNTA = ("Atualize seu navegador",
+                      "Recebemos muitos acessos automáticos com a versão 145 do Chrome no Windows, a mesma do seu "
+                      "navegador. Atualize o Chrome ou tente de novo em alguns segundos.")
+SEM_COTA_CONJUNTA = "/api/overview"   # a página inicial depende dela, e o CDN a guarda
+
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 
@@ -101,6 +106,10 @@ class Handler(BaseHTTPRequestHandler):
             mensagem = "limite diário de consultas atingido; volta a liberar à meia-noite (horário de Brasília)"
         elif escopo == "bloqueio":
             mensagem = f"muitas requisições depois do limite: IP bloqueado por {espera} segundo(s)"
+        elif escopo == "conjunta":
+            mensagem = ("muitos acessos automáticos com esta versão do navegador (Chrome 145 no Windows); atualize o "
+                        f"navegador ou tente de novo em {espera} segundo(s). Para programas, use a API pública: "
+                        f"{URL_SITE}/api/v1")
         else:
             mensagem = f"limite de consultas atingido; tente de novo em {espera} segundo(s)"
         self._json({"erro": mensagem, "tente_em_segundos": espera}, 429, {**cabecalhos, **SEM_CACHE})
@@ -132,12 +141,19 @@ class Handler(BaseHTTPRequestHandler):
                 return ips[max(len(ips) - self.server.saltos_proxy, 0)]
         return self.client_address[0]
 
-    def _consumir(self, grupo: str) -> tuple[bool, dict]:
+    def _consumir(self, grupo: str, conjunta: bool = False) -> tuple[bool, dict]:
         """Gasta uma ficha do IP no grupo. No site, Google e Bing confirmados não têm teto diário; o DNS só é
-        consultado quando o IP chega ao teto."""
-        ip = self._ip()
+        consultado quando o IP chega ao teto.
+
+        conjunta=True: quem se identifica como o robô de coleta gasta antes uma ficha da cota de todos eles. Essa
+        recusa não conta para o bloqueio do IP, que numa escola derrubaria os colegas."""
+        ip, agente = self._ip(), self.headers.get("User-Agent") or ""
+        if conjunta and robos.suspeito(agente):
+            permitido, cabecalhos = limites.limitador.consumir("suspeito", "todos")
+            if not permitido:
+                return False, {**cabecalhos, "X-RateLimit-Scope": "conjunta"}
         isento = (grupo == "site" and limites.limitador.no_teto_diario(grupo, ip)
-                  and robos.buscador_confirmado(ip, self.headers.get("User-Agent") or ""))
+                  and robos.buscador_confirmado(ip, agente))
         return limites.limitador.consumir(grupo, ip, sem_teto_diario=isento)
 
     def _aceita_gzip(self) -> bool:
@@ -178,7 +194,8 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         ip = self._ip()
-        permitido, cabecalhos = self._consumir(rota.grupo)
+        conjunta = rota.grupo == "site" and caminho != SEM_COTA_CONJUNTA
+        permitido, cabecalhos = self._consumir(rota.grupo, conjunta)
         if not permitido:
             self._recusar(cabecalhos)
             return
@@ -208,11 +225,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json(dados, cabecalhos=cabecalhos)
 
     # ------------------------------------------------ páginas de aluno/escola, telas do site e sitemap
-    def _com_sessao(self, funcao, pagina: bool = False):
+    def _com_sessao(self, funcao, pagina: bool = False, conjunta: bool = False):
         """Roda funcao(sessao) com as mesmas proteções da API do site. None se a consulta foi recusada.
 
-        pagina=True: a recusa vai como página de erro (quem pediu foi uma pessoa abrindo o endereço)."""
-        permitido, cabecalhos = self._consumir("site")
+        pagina=True: a recusa vai como página de erro (quem pediu foi uma pessoa abrindo o endereço).
+        conjunta: ver _consumir."""
+        permitido, cabecalhos = self._consumir("site", conjunta)
         if not permitido:
             self._pagina_de_erro(429, cabecalhos) if pagina else self._recusar(cabecalhos)
             return None
@@ -234,7 +252,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _pagina(self, tipo: str, endereco: str) -> None:
         """Página de perfil (aluno, escola, cidade): 200, 404, ou 301 para o endereço oficial."""
-        pagina = self._com_sessao(lambda s: paginas.perfil(s, tipo, endereco, URL_SITE), pagina=True)
+        pagina = self._com_sessao(lambda s: paginas.perfil(s, tipo, endereco, URL_SITE), pagina=True,
+                                  conjunta=True)
         if pagina is None:
             return
         if pagina.destino:
@@ -292,8 +311,8 @@ class Handler(BaseHTTPRequestHandler):
     def _pagina_de_erro(self, status: int, cabecalhos: dict | None = None) -> None:
         """web/erro.html preenchida com o código, o título e a mensagem do erro (ERROS_DE_PAGINA)."""
         cabecalhos = {**(cabecalhos or {}), **SEM_CACHE}
-        teto_diario = cabecalhos.get("X-RateLimit-Scope") == "dia"
-        titulo, mensagem = ERRO_TETO_DIARIO if teto_diario else ERROS_DE_PAGINA[status]
+        titulo, mensagem = {"dia": ERRO_TETO_DIARIO, "conjunta": ERRO_COTA_CONJUNTA}.get(
+            cabecalhos.get("X-RateLimit-Scope"), ERROS_DE_PAGINA[status])
         corpo = ((PASTA_WEB / "erro.html").read_text(encoding="utf-8")
                  .replace("{{codigo}}", str(status)).replace("{{titulo}}", html.escape(titulo))
                  .replace("{{mensagem}}", html.escape(mensagem)))

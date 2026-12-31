@@ -23,6 +23,8 @@ GRUPOS = {
     # páginas e API usada por elas: abrir um perfil gasta 2. O teto diário barra quem varre o site inteiro
     # devagar (em dez/2026 um robô fez 96/min por dias) e deixa folga para uma escola que sai por um IP só
     "site": {"quantidade": 120, "janela": 60, "por_dia": 3000},
+    # cota conjunta: todos os IPs que se identificam como o robô de coleta (robos.suspeito) dividem esta
+    "suspeito": {"quantidade": 10, "janela": 60, "por_dia": None},
 }
 
 ABUSO_REJEICOES = 30      # recusas (429) dentro de ABUSO_JANELA segundos...

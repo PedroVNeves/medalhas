@@ -338,6 +338,42 @@ class TestPontaAPonta(unittest.TestCase):
                 self.assertEqual(pedir(5), esperado)
                 self.assertEqual(conferencia.call_count, 3)   # só depois de chegar ao teto
 
+    def test_cota_conjunta_do_robo_soma_todos_os_ips(self):
+        windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/{}.0.0.0 Safari/537.36"
+        robo, comum = windows.format(145), windows.format(159)
+
+        def pedir(caminho: str, agente: str, ip: str) -> tuple[int, dict, str]:
+            pedido = urllib.request.Request(self.base + caminho, headers={"User-Agent": agente, "X-Forwarded-For": ip})
+            try:
+                with urllib.request.urlopen(pedido, timeout=10) as r:
+                    return r.status, dict(r.headers), r.read().decode()
+            except urllib.error.HTTPError as e:
+                return e.code, dict(e.headers), e.read().decode()
+
+        perfil = "/aluno/maria-souza-lima-al"
+        self.servidor.confiar_proxy = True
+        try:
+            with mock.patch.object(limites, "limitador", limites.Limitador()), \
+                    mock.patch.object(limites.time, "monotonic", return_value=0.0):
+                # páginas e API gastam a mesma cota, cada pedido de um IP
+                caminhos = [perfil, "/api/aluno?endereco=maria-souza-lima-al"] * 5
+                self.assertEqual([pedir(c, robo, f"192.0.2.{i}")[0] for i, c in enumerate(caminhos)], [200] * 10)
+
+                with mock.patch.object(self.servidor.leitura, "sessao", side_effect=AssertionError("foi à base")):
+                    for i in range(40):   # mais que as 30 recusas que bloqueariam o IP
+                        status, cab, corpo = pedir(perfil, robo, "192.0.2.50")
+                    self.assertEqual((status, cab["Cache-Control"]), (429, "no-store"))
+                    self.assertIn("Atualize seu navegador", corpo)
+                    status, _, corpo = pedir("/api/busca?q=maria", robo, "192.0.2.51")
+                    self.assertEqual(status, 429)
+                    self.assertIn("/api/v1", json.loads(corpo)["erro"])
+
+                for caminho in ("/", "/api/overview", "/api/v1/olimpiadas"):   # fora da cota conjunta
+                    self.assertEqual(pedir(caminho, robo, "192.0.2.50")[0], 200, caminho)
+                self.assertEqual(pedir(perfil, comum, "192.0.2.50")[0], 200)   # mesmo IP, outro navegador
+        finally:
+            self.servidor.confiar_proxy = False
+
     def test_pagina_sobre(self):
         status, cab, corpo = self.get("/sobre")
         self.assertEqual(status, 200)

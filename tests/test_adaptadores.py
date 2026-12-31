@@ -617,6 +617,17 @@ class TestBuscadores(unittest.TestCase):
             solta.set()
 
 
+class TestSuspeito(unittest.TestCase):
+    def test_so_o_chrome_145_no_windows(self):
+        windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/{} Safari/537.36"
+        self.assertTrue(robos.suspeito(windows.format("145.0.0.0")))
+        for agente in (windows.format("159.0.0.0"), windows.format("145.0.0.0") + " Edg/145.0.0.0",
+                       windows.format("145.0.0.0") + " OPR/129.0.0.0", "curl/8.0", "",
+                       "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/145.0.0.0 Mobile Safari/537.36"):
+            with self.subTest(agente):
+                self.assertFalse(robos.suspeito(agente))
+
+
 class SessaoFalsa:
     def niveis(self):
         return {"1", "2", "3"}

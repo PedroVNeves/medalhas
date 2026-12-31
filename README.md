@@ -454,6 +454,7 @@ funciona por IP:
 | Consultas à API pública | 60/min e 2000/dia | 429 + `Retry-After` | `--rate-limit`, `--daily-limit` |
 | Exportações (downloads) | 5/hora e 10/dia | 429 + `Retry-After` | `--export-limit` |
 | Páginas e API usada pelo site | 120/min e 3000/dia | 429 + `Retry-After` | `--site-rate-limit`, `--site-daily-limit` |
+| Perfis e API do site, "Chrome 145 no Windows" | 10/min somando todos os IPs | 429 + `Retry-After` | — |
 | Insistir depois do limite | 30 recusas em 60 s | IP bloqueado por 10 min em todo o site | — |
 | Conexões abertas por IP | 12 (64 no total) | conexão recusada | `--max-connections-per-ip` |
 | Consultas à base ao mesmo tempo | 8 | espera até 10 s, depois 503 | `--max-concurrent` |
@@ -469,6 +470,8 @@ funciona por IP:
   `--proxy-hops N` diz quantos proxies seus há na frente (padrão 1).
 - Google e Bing não têm teto diário no site. O servidor confirma pelo DNS que o IP é deles (`robos.py`): só dizer
   "Googlebot" no `User-Agent` não basta. O limite por minuto continua valendo.
+- A cota conjunta existe porque um robô com essa identificação varreu os perfis em dezembro de 2026 (`robos.py`). A
+  página inicial, a API pública e os downloads ficam fora dela, e a recusa não conta para o bloqueio do IP.
 - Os contadores ficam na memória de cada instância do servidor: com três no ar, os limites podem triplicar.
 - Parâmetro inválido (400) e id que não existe (404) não gastam a cota.
 
