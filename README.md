@@ -472,6 +472,9 @@ funciona por IP:
   "Googlebot" no `User-Agent` não basta. O limite por minuto continua valendo.
 - A cota conjunta existe porque um robô com essa identificação varreu os perfis em dezembro de 2026 (`robos.py`). A
   página inicial, a API pública e os downloads ficam fora dela, e a recusa não conta para o bloqueio do IP.
+- No máximo a cada 10 minutos, o log recebe uma linha JSON com as recusas por motivo e o número de IPs diferentes, sem
+  nenhum IP: `{"evento": "recusas", "minutos": 10, "motivos": {"conjunta": {"recusas": 900, "ips": 40}}}`. Ela sai na
+  primeira requisição depois desse prazo; se a instância for desligada antes, essa contagem se perde.
 - Os contadores ficam na memória de cada instância do servidor: com três no ar, os limites podem triplicar.
 - Parâmetro inválido (400) e id que não existe (404) não gastam a cota.
 

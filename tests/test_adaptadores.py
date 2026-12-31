@@ -568,6 +568,23 @@ class TestLimites(unittest.TestCase):
             self.assertTrue(conexoes.entrar("5.5.5.5"))
 
 
+class TestRecusas(unittest.TestCase):
+    def test_resumo_conta_ips_diferentes_por_motivo_e_recomeca(self):
+        recusas = limites.Recusas()
+        with mock.patch.object(limites.time, "monotonic", return_value=5000.0) as agora:
+            self.assertIsNone(recusas.resumo())   # nada a dizer
+            for ip in ("192.0.2.1", "192.0.2.1", "192.0.2.2"):
+                recusas.registrar("conjunta", ip)
+            recusas.registrar("dia", "192.0.2.1")
+            agora.return_value += limites.REGISTRO_A_CADA - 1
+            self.assertIsNone(recusas.resumo())   # ainda cedo
+            agora.return_value += 1
+            self.assertEqual(recusas.resumo(), {"evento": "recusas", "minutos": 10, "motivos": {
+                "conjunta": {"recusas": 3, "ips": 2}, "dia": {"recusas": 1, "ips": 1}}})
+            self.assertIsNone(recusas.resumo())
+        self.assertNotIn("192.0.2", repr(vars(recusas)))
+
+
 class TestBuscadores(unittest.TestCase):
     """Google e Bing confirmados pelo DNS (simulado)."""
     GOOGLE = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"

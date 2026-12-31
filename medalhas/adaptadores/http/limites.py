@@ -35,6 +35,7 @@ MAX_CONEXOES = 64         # conexões abertas ao mesmo tempo (todos os IPs)
 MAX_CONEXOES_IP = 12      # conexões abertas ao mesmo tempo por IP
 MAX_CONSULTAS = 8         # consultas à base rodando ao mesmo tempo
 ESPERA_CONSULTA = 10      # segundos esperando vaga antes de responder 503
+REGISTRO_A_CADA = 10 * 60  # segundos entre as linhas de log com o resumo das recusas
 SEM_LIMITE = 10**9        # cota "infinita" (limite desligado com 0 na linha de comando)
 # O teto diário vira à meia-noite de Brasília, não à do servidor (o Cloud Run roda em UTC, que daria 21h).
 # Horário fixo: o Brasil não tem horário de verão desde 2019.
@@ -173,6 +174,37 @@ class Conexoes:
                 del self._por_ip[ip]
 
 
+class Recusas:
+    """Conta as recusas por motivo e quantos IPs diferentes houve, para saber se quem abusa usa poucos ou muitos.
+
+    Nenhum IP é guardado nem sai no log: a contagem usa hash(), que o Python sorteia a cada processo."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._motivos: dict = {}     # motivo -> [recusas, {hash do IP}]
+        self._desde = 0.0            # instante da primeira recusa ainda não registrada
+
+    def registrar(self, motivo: str, ip: str) -> None:
+        """Conta uma recusa."""
+        with self._lock:
+            if not self._motivos:
+                self._desde = time.monotonic()
+            contagem = self._motivos.setdefault(motivo, [0, set()])
+            contagem[0] += 1
+            contagem[1].add(hash(ip))
+
+    def resumo(self) -> dict | None:
+        """O resumo a registrar, quando já se passaram REGISTRO_A_CADA segundos da primeira recusa; a contagem
+        recomeça. Senão, None."""
+        with self._lock:
+            passou = time.monotonic() - self._desde
+            if not self._motivos or passou < REGISTRO_A_CADA:
+                return None
+            motivos, self._motivos = self._motivos, {}
+        return {"evento": "recusas", "minutos": round(passou / 60),
+                "motivos": {m: {"recusas": n, "ips": len(ips)} for m, (n, ips) in sorted(motivos.items())}}
+
+
 def configurar(api_por_minuto: int | None = None, api_por_dia: int | None = None,
                exportacoes_por_hora: int | None = None, site_por_minuto: int | None = None,
                site_por_dia: int | None = None, consultas_simultaneas: int | None = None,
@@ -203,4 +235,5 @@ def resumo() -> dict:
 
 limitador = Limitador()
 conexoes = Conexoes()
+recusas = Recusas()
 consultas = threading.BoundedSemaphore(MAX_CONSULTAS)

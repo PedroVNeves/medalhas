@@ -2,7 +2,9 @@
 
 Não usa a base real nem a internet.
 """
+import contextlib
 import http.client
+import io
 import json
 import re
 import sqlite3
@@ -373,6 +375,18 @@ class TestPontaAPonta(unittest.TestCase):
                 self.assertEqual(pedir(perfil, comum, "192.0.2.50")[0], 200)   # mesmo IP, outro navegador
         finally:
             self.servidor.confiar_proxy = False
+
+    def test_log_das_recusas_tem_motivo_e_nenhum_ip(self):
+        cota = {"site": {"quantidade": 9, "janela": 3600, "por_dia": 1}}
+        saida = io.StringIO()
+        with mock.patch.dict(limites.GRUPOS, cota), mock.patch.object(limites, "limitador", limites.Limitador()), \
+                mock.patch.object(limites, "recusas", limites.Recusas()), \
+                mock.patch.object(limites, "REGISTRO_A_CADA", 0), contextlib.redirect_stdout(saida):
+            # página, página recusada, API recusada; cada recusa sai no log na requisição seguinte
+            self.assertEqual([self.get(c)[0] for c in ("/sobre", "/sobre", "/api/overview", "/")], [200, 429, 429, 200])
+        linhas = [json.loads(x) for x in saida.getvalue().splitlines()]
+        self.assertEqual([x["motivos"] for x in linhas], [{"dia": {"recusas": 1, "ips": 1}}] * 2)
+        self.assertNotIn("127.0.0.1", saida.getvalue())
 
     def test_pagina_sobre(self):
         status, cab, corpo = self.get("/sobre")

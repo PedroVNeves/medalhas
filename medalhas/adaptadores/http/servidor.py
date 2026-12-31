@@ -100,6 +100,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _recusar(self, cabecalhos: dict) -> None:
         """429 com a explicação do limite atingido."""
+        self._contar_recusa(cabecalhos)
         espera = int(cabecalhos["Retry-After"])
         escopo = cabecalhos.get("X-RateLimit-Scope")
         if escopo == "dia":
@@ -113,6 +114,10 @@ class Handler(BaseHTTPRequestHandler):
         else:
             mensagem = f"limite de consultas atingido; tente de novo em {espera} segundo(s)"
         self._json({"erro": mensagem, "tente_em_segundos": espera}, 429, {**cabecalhos, **SEM_CACHE})
+
+    def _contar_recusa(self, cabecalhos: dict) -> None:
+        """Soma um 429 ao resumo das recusas; o motivo é o limite atingido (min, h, dia, bloqueio, conjunta)."""
+        limites.recusas.registrar(cabecalhos["X-RateLimit-Scope"], self._ip())
 
     def _enviar_download(self, download: api_v1.Download, cabecalhos: dict) -> None:
         """Envia um arquivo de exportação como anexo, com o nº de linhas em X-Total-Rows. Um .gz é enviado
@@ -311,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
     def _pagina_de_erro(self, status: int, cabecalhos: dict | None = None) -> None:
         """web/erro.html preenchida com o código, o título e a mensagem do erro (ERROS_DE_PAGINA)."""
         cabecalhos = {**(cabecalhos or {}), **SEM_CACHE}
+        if status == 429:
+            self._contar_recusa(cabecalhos)
         titulo, mensagem = {"dia": ERRO_TETO_DIARIO, "conjunta": ERRO_COTA_CONJUNTA}.get(
             cabecalhos.get("X-RateLimit-Scope"), ERROS_DE_PAGINA[status])
         corpo = ((PASTA_WEB / "erro.html").read_text(encoding="utf-8")
@@ -360,6 +367,10 @@ class Handler(BaseHTTPRequestHandler):
         """Encaminha pelo caminho (ver a classe) e traduz erros: IP bloqueado -> 429, NaoEncontrado -> 404,
         parâmetro inválido -> 400, bug -> 500 com o traceback no log. A API recebe JSON; quem abriu o endereço
         no navegador recebe uma página de erro."""
+        # a cada requisição, e não num relógio: o Cloud Run corta a CPU fora delas
+        resumo = limites.recusas.resumo()
+        if resumo:
+            print(json.dumps(resumo), flush=True)
         url = urlparse(self.path)
         params = {k: v[0] for k, v in parse_qs(url.query).items()}
         caminho = url.path.rstrip("/") or "/"
