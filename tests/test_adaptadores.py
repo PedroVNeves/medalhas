@@ -653,6 +653,13 @@ class TestONEE(unittest.TestCase):
         ]
         return [(0, cabecalho), *[(i * 10 + 10, linha) for i, linha in enumerate(linhas)]]
 
+    def test_catalogo_usa_nome_completo_e_escala_nacional(self):
+        olimp = CATALOGO["ONEE"]
+        self.assertEqual(olimp.nome, "Olimpíada Nacional de Eficiência Energética")
+        self.assertEqual(olimp.area, "Energia")
+        self.assertEqual(olimp.escala, "OBMEP")
+        self.assertIsNone(olimp.tabela_impa)
+
     def test_le_trecho_real_do_pdf_oficial_com_as_tres_medalhas(self):
         posicionadas = self.linhas_pdf_2025()
         with mock.patch.object(onee, "linhas", return_value=posicionadas):
@@ -667,6 +674,7 @@ class TestONEE(unittest.TestCase):
             ],
         )
         self.assertEqual(resultado[0]["escola"], "ESC EST PROF AFONSO ARINOS DE MELO FRANCO")
+        self.assertEqual(onee._premio("MENÇÃO HONROSA"), "Menção Honrosa")
 
     def test_recusa_pdf_sem_uma_das_categorias_principais(self):
         posicionadas = self.linhas_pdf_2025()[:-1]
