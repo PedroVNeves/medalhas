@@ -725,7 +725,7 @@ class TestONEE(unittest.TestCase):
             def extract_text(self, extraction_mode=None):
                 if extraction_mode != "layout":
                     return ""
-                return "\\n".join([
+                return "\n".join([
                     "ICONE CATEGORIA NOME DO ESTUDANTE ESCOLA DO ESTUDANTE PROFESSOR ASSOCIADO CIDADE UF",
                     "OURO ALUNO OURO ESCOLA OURO PROF OURO FORTALEZA CE",
                     "PRATA ALUNO PRATA ESCOLA PRATA PROF PRATA SOBRAL CE",
