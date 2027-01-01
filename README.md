@@ -89,6 +89,7 @@ ar não derruba a geração da base: ela é avisada no fim e as outras entram.
 | **OBI** | 2005–2026 | `olimpiada.ic.unicamp.br/passadas/OBI<ano>/qmerito/…` | nome, escola, cidade, UF, modalidade/nível, medalha, honra ao mérito |
 | **OBQ** | 2025–2026 | `obquimica.org/noticias/resultado[-final]-obq-<ano>` → PDF por modalidade | estado, nome, série, escola, nota e faixa (ouro… menção) |
 | **OMIF** | 2018, 2020–2026 | `omif.com.br/imprensa/<ano>` → PDFs | nome, instituição (instituto + campus) e medalha |
+| **OMIFCE** (Olimpíada de Matemática do IFCE) | 2021–2026 | `portal.ifce.edu.br` → PDFs oficiais dos resultados finais | nome, nível (quando informado), escola, município e premiação; algumas edições não informam todos os campos |
 | **Itabirana (OITM)** | 2018–2026 (sem 2023) | `olimpiadaitabirana.com.br/noticias/premiados<ano>/` → PDFs | nome, nível, escola, faixa e a etapa "Elas em Destaque"; cidade só em 2018–2019 |
 | **Mineira (OMM)** | 2008–2009, 2011–2019, 2024–2026 | `sites.google.com/view/omm-rmm/acervo` → PDFs no Google Drive | nome, escola, cidade, nível e prêmio (só medalhas em 2009 e 2011); desde 2024, também a premiação exclusiva para escolas municipais e estaduais |
 | **IMO** | 1981–2026 | `imo-official.org/results/team/year/<ano>/country/BRA/` | nome, nota, medalha, menção honrosa |
@@ -99,7 +100,7 @@ ar não derruba a geração da base: ela é avisada no fim e as outras entram.
 | **EGOI** (meninas, informática) | 2021–2026 | `stats.egoi.org/countries/BRA/results/` | nome, nota e medalha (lida pela cor da linha) |
 | **IOAI** (inteligência artificial) | 2025–2026 | `ioai-official.org/…/results-<ano>/` | nome, nota, medalha e menção honrosa |
 
-Os PDFs (OBQ, OMIF, Itabirana, OMM, Jacob Palis 2022) são lidos pela **posição de cada texto na página** (`coletores/pdf.py`),
+Os PDFs (OBQ, OMIF, OMIFCE, Itabirana, OMM, Jacob Palis 2022) são lidos pela **posição de cada texto na página** (`coletores/pdf.py`),
 porque a ordem do texto extraído nem sempre é a ordem visual: rótulos de faixa (OURO, PRATA…) saem fora do
 lugar, colunas vêm grudadas e nomes de escola quebram de linha. Cada coletor documenta as armadilhas do
 seu formato no início do arquivo. Três PDFs da OMM (2008 e 2025, níveis 2 e 3) não têm texto, só o desenho de cada letra:

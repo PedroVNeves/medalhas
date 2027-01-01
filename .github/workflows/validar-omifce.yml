@@ -1,0 +1,125 @@
+name: Validar OMIFCE
+
+on:
+  push:
+    branches:
+      - feat/omifce
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validar-omifce-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes-e-base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: pip install -r requirements.txt pypdf
+      - name: Executar suíte completa
+        run: python -m unittest discover -s tests -v
+      - name: Gerar base de validação
+        run: python build_db.py --sem-mencoes-obmep
+      - name: Conferir cobertura e resumir premiações OMIFCE
+        run: |
+          python - <<'PY'
+          import os
+          import sqlite3
+
+          con = sqlite3.connect("data/medalhas.db")
+          con.row_factory = sqlite3.Row
+
+          anos_esperados = set(range(2021, 2027))
+          por_ano = list(con.execute("""
+              SELECT ano,
+                     COUNT(*) AS premiacoes,
+                     COUNT(DISTINCT aluno_id) AS perfis,
+                     COUNT(DISTINCT NULLIF(escola_chave, '')) AS escolas,
+                     COUNT(DISTINCT CASE WHEN municipio IS NOT NULL
+                         THEN municipio || '|' || COALESCE(uf, '') END) AS municipios,
+                     SUM(CASE WHEN escola IS NULL THEN 1 ELSE 0 END) AS sem_escola,
+                     SUM(CASE WHEN municipio IS NULL THEN 1 ELSE 0 END) AS sem_municipio
+              FROM medalhas
+              WHERE competicao = 'OMIFCE'
+              GROUP BY ano
+              ORDER BY ano
+          """))
+
+          anos_encontrados = {row["ano"] for row in por_ano}
+          ausentes = sorted(anos_esperados - anos_encontrados)
+          if ausentes:
+              raise SystemExit(f"Edições OMIFCE esperadas sem registros: {ausentes}")
+
+          totais = con.execute("""
+              SELECT COUNT(*) AS premiacoes,
+                     COUNT(DISTINCT aluno_id) AS perfis,
+                     COUNT(DISTINCT NULLIF(escola_chave, '')) AS escolas,
+                     COUNT(DISTINCT CASE WHEN municipio IS NOT NULL
+                         THEN municipio || '|' || COALESCE(uf, '') END) AS municipios,
+                     SUM(CASE WHEN escola IS NULL THEN 1 ELSE 0 END) AS sem_escola,
+                     SUM(CASE WHEN municipio IS NULL THEN 1 ELSE 0 END) AS sem_municipio
+              FROM medalhas
+              WHERE competicao = 'OMIFCE'
+          """).fetchone()
+
+          detalhe = list(con.execute("""
+              SELECT ano, COALESCE(nivel, 'não informado') AS nivel,
+                     COALESCE(medalha, 'não informada') AS medalha,
+                     COUNT(*) AS premiacoes
+              FROM medalhas
+              WHERE competicao = 'OMIFCE'
+              GROUP BY ano, nivel, medalha
+              ORDER BY ano, nivel, medalha
+          """))
+
+          linhas = [
+              "## Validação da OMIFCE",
+              "",
+              "| Edição | Premiações | Perfis | Escolas | Municípios | Sem escola | Sem município |",
+              "|---:|---:|---:|---:|---:|---:|---:|",
+          ]
+          for row in por_ano:
+              linhas.append(
+                  f"| {row['ano']} | {row['premiacoes']} | {row['perfis']} | "
+                  f"{row['escolas']} | {row['municipios']} | {row['sem_escola']} | "
+                  f"{row['sem_municipio']} |"
+              )
+          linhas.extend([
+              f"| **Total** | **{totais['premiacoes']}** | **{totais['perfis']}** | "
+              f"**{totais['escolas']}** | **{totais['municipios']}** | "
+              f"**{totais['sem_escola']}** | **{totais['sem_municipio']}** |",
+              "",
+              "### Premiações por nível e medalha",
+              "",
+              "| Edição | Nível | Premiação | Registros |",
+              "|---:|---|---|---:|",
+          ])
+          for row in detalhe:
+              linhas.append(
+                  f"| {row['ano']} | {row['nivel']} | {row['medalha']} | {row['premiacoes']} |"
+              )
+          linhas.extend([
+              "",
+              "A base foi gerada com `python build_db.py --sem-mencoes-obmep`. "
+              "Os totais são consultas automatizadas à base gerada; não representam auditoria manual "
+              "nome por nome contra cada PDF oficial.",
+          ])
+          resumo = "\n".join(linhas) + "\n"
+          print(resumo)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as arquivo:
+              arquivo.write(resumo)
+          PY
