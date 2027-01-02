@@ -17,7 +17,7 @@ from ...dominio import pontuacao
 from ...dominio.enderecos import ALUNO, ESCOLA
 from ...dominio.enderecos import TIPOS as TIPOS_DE_PAGINA
 from ...dominio.ranking import ORDENACOES, TIPOS
-from . import api_v1, imagens, limites, paginas
+from . import api_v1, imagens, limites, paginas, robos
 from .pedido import Pedido
 from .rotas_site import ROTAS
 
@@ -26,6 +26,7 @@ CABECALHOS_EXPOSTOS = ("X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Sc
 TEMPO_OCIOSO = 20   # segundos sem enviar/receber dados: derruba conexões lentas de propósito (slowloris)
 COMPACTAR_A_PARTIR = 1024   # bytes; abaixo disso o gzip quase não ganha nada
 TIPOS_COMPACTAVEIS = ("application/json", "text/", "application/javascript", "application/xml")
+SEM_CACHE = {"Cache-Control": "no-store"}   # recusa vale para um IP só: o CDN não pode entregá-la a outra pessoa
 CACHE_NAVEGADOR = 300   # segundos que o navegador reaproveita respostas marcadas com cache_cdn
 
 # Páginas de erro (web/erro.html) para quem abre um endereço do site; a API responde com JSON
@@ -35,6 +36,16 @@ ERROS_DE_PAGINA = {
     503: ("Servidor ocupado", "O Medalhas está atendendo muita gente agora. Tente de novo em alguns segundos."),
     500: ("Algo deu errado", "Tivemos um problema ao montar esta página. Tente de novo; se continuar, avise."),
 }
+
+# 429 quando o limite atingido é o do dia: "espere alguns segundos" seria mentira
+ERRO_TETO_DIARIO = ("Limite de visitas do dia",
+                    "Seu endereço chegou ao limite de páginas por dia. Ele volta a liberar à meia-noite, no horário "
+                    "de Brasília.")
+
+ERRO_COTA_CONJUNTA = ("Atualize seu navegador",
+                      "Recebemos muitos acessos automáticos com a versão 145 do Chrome no Windows, a mesma do seu "
+                      "navegador. Atualize o Chrome ou tente de novo em alguns segundos.")
+SEM_COTA_CONJUNTA = "/api/overview"   # a página inicial depende dela, e o CDN a guarda
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
@@ -89,15 +100,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def _recusar(self, cabecalhos: dict) -> None:
         """429 com a explicação do limite atingido."""
+        self._contar_recusa(cabecalhos)
         espera = int(cabecalhos["Retry-After"])
         escopo = cabecalhos.get("X-RateLimit-Scope")
         if escopo == "dia":
             mensagem = "limite diário de consultas atingido; volta a liberar à meia-noite (horário de Brasília)"
         elif escopo == "bloqueio":
             mensagem = f"muitas requisições depois do limite: IP bloqueado por {espera} segundo(s)"
+        elif escopo == "conjunta":
+            mensagem = ("muitos acessos automáticos com esta versão do navegador (Chrome 145 no Windows); atualize o "
+                        f"navegador ou tente de novo em {espera} segundo(s). Para programas, use a API pública: "
+                        f"{URL_SITE}/api/v1")
         else:
             mensagem = f"limite de consultas atingido; tente de novo em {espera} segundo(s)"
-        self._json({"erro": mensagem, "tente_em_segundos": espera}, 429, cabecalhos)
+        self._json({"erro": mensagem, "tente_em_segundos": espera}, 429, {**cabecalhos, **SEM_CACHE})
+
+    def _contar_recusa(self, cabecalhos: dict) -> None:
+        """Soma um 429 ao resumo das recusas; o motivo é o limite atingido (min, h, dia, bloqueio, conjunta)."""
+        limites.recusas.registrar(cabecalhos["X-RateLimit-Scope"], self._ip())
 
     def _enviar_download(self, download: api_v1.Download, cabecalhos: dict) -> None:
         """Envia um arquivo de exportação como anexo, com o nº de linhas em X-Total-Rows. Um .gz é enviado
@@ -125,6 +145,21 @@ class Handler(BaseHTTPRequestHandler):
             if ips:
                 return ips[max(len(ips) - self.server.saltos_proxy, 0)]
         return self.client_address[0]
+
+    def _consumir(self, grupo: str, conjunta: bool = False) -> tuple[bool, dict]:
+        """Gasta uma ficha do IP no grupo. No site, Google e Bing confirmados não têm teto diário; o DNS só é
+        consultado quando o IP chega ao teto.
+
+        conjunta=True: quem se identifica como o robô de coleta gasta antes uma ficha da cota de todos eles. Essa
+        recusa não conta para o bloqueio do IP, que numa escola derrubaria os colegas."""
+        ip, agente = self._ip(), self.headers.get("User-Agent") or ""
+        if conjunta and robos.suspeito(agente):
+            permitido, cabecalhos = limites.limitador.consumir("suspeito", "todos")
+            if not permitido:
+                return False, {**cabecalhos, "X-RateLimit-Scope": "conjunta"}
+        isento = (grupo == "site" and limites.limitador.no_teto_diario(grupo, ip)
+                  and robos.buscador_confirmado(ip, agente))
+        return limites.limitador.consumir(grupo, ip, sem_teto_diario=isento)
 
     def _aceita_gzip(self) -> bool:
         """O cliente aceita resposta compactada (Accept-Encoding: gzip)."""
@@ -164,7 +199,8 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         ip = self._ip()
-        permitido, cabecalhos = limites.limitador.consumir(rota.grupo, ip)
+        conjunta = rota.grupo == "site" and caminho != SEM_COTA_CONJUNTA
+        permitido, cabecalhos = self._consumir(rota.grupo, conjunta)
         if not permitido:
             self._recusar(cabecalhos)
             return
@@ -194,11 +230,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json(dados, cabecalhos=cabecalhos)
 
     # ------------------------------------------------ páginas de aluno/escola, telas do site e sitemap
-    def _com_sessao(self, funcao, pagina: bool = False):
+    def _com_sessao(self, funcao, pagina: bool = False, conjunta: bool = False):
         """Roda funcao(sessao) com as mesmas proteções da API do site. None se a consulta foi recusada.
 
-        pagina=True: a recusa vai como página de erro (quem pediu foi uma pessoa abrindo o endereço)."""
-        permitido, cabecalhos = limites.limitador.consumir("site", self._ip())
+        pagina=True: a recusa vai como página de erro (quem pediu foi uma pessoa abrindo o endereço).
+        conjunta: ver _consumir."""
+        permitido, cabecalhos = self._consumir("site", conjunta)
         if not permitido:
             self._pagina_de_erro(429, cabecalhos) if pagina else self._recusar(cabecalhos)
             return None
@@ -220,7 +257,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _pagina(self, tipo: str, endereco: str) -> None:
         """Página de perfil (aluno, escola, cidade): 200, 404, ou 301 para o endereço oficial."""
-        pagina = self._com_sessao(lambda s: paginas.perfil(s, tipo, endereco, URL_SITE), pagina=True)
+        pagina = self._com_sessao(lambda s: paginas.perfil(s, tipo, endereco, URL_SITE), pagina=True,
+                                  conjunta=True)
         if pagina is None:
             return
         if pagina.destino:
@@ -277,7 +315,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _pagina_de_erro(self, status: int, cabecalhos: dict | None = None) -> None:
         """web/erro.html preenchida com o código, o título e a mensagem do erro (ERROS_DE_PAGINA)."""
-        titulo, mensagem = ERROS_DE_PAGINA[status]
+        cabecalhos = {**(cabecalhos or {}), **SEM_CACHE}
+        if status == 429:
+            self._contar_recusa(cabecalhos)
+        titulo, mensagem = {"dia": ERRO_TETO_DIARIO, "conjunta": ERRO_COTA_CONJUNTA}.get(
+            cabecalhos.get("X-RateLimit-Scope"), ERROS_DE_PAGINA[status])
         corpo = ((PASTA_WEB / "erro.html").read_text(encoding="utf-8")
                  .replace("{{codigo}}", str(status)).replace("{{titulo}}", html.escape(titulo))
                  .replace("{{mensagem}}", html.escape(mensagem)))
@@ -325,6 +367,10 @@ class Handler(BaseHTTPRequestHandler):
         """Encaminha pelo caminho (ver a classe) e traduz erros: IP bloqueado -> 429, NaoEncontrado -> 404,
         parâmetro inválido -> 400, bug -> 500 com o traceback no log. A API recebe JSON; quem abriu o endereço
         no navegador recebe uma página de erro."""
+        # a cada requisição, e não num relógio: o Cloud Run corta a CPU fora delas
+        resumo = limites.recusas.resumo()
+        if resumo:
+            print(json.dumps(resumo), flush=True)
         url = urlparse(self.path)
         params = {k: v[0] for k, v in parse_qs(url.query).items()}
         caminho = url.path.rstrip("/") or "/"
