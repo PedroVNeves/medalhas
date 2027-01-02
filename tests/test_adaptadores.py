@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from medalhas.adaptadores import coletores
-from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, letras, obi, obm, obmep, obq, omif, omm
+from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, letras, obi, obm, obmep, obmep_estadual, obq, omif, omm
 from medalhas.adaptadores.http import limites, robos
 from medalhas.adaptadores.http.api_v1 import ParametroInvalido, parametros
 from medalhas.adaptadores.sqlite import conexao
@@ -17,6 +17,13 @@ from medalhas.dominio.olimpiadas import CATALOGO
 class TestColetores(unittest.TestCase):
     def test_toda_olimpiada_do_catalogo_tem_coletor(self):
         self.assertEqual([c.sigla for c in coletores.todos()], list(CATALOGO))
+
+    def test_obmep_estadual_tem_identidade_e_coletor_separados(self):
+        self.assertIn("OBMEP-E", CATALOGO)
+        self.assertNotEqual(CATALOGO["OBMEP-E"].sigla, "OBMEP")
+        self.assertIs(obmep_estadual.coletar, coletores._ESPECIFICOS["OBMEP-E"])
+        self.assertEqual(CATALOGO["OBMEP-E"].escala, "REGIONAL")
+        self.assertFalse(CATALOGO["OBMEP-E"].niveis_impa)
 
     def test_ano_da_pasta_da_obmep(self):
         self.assertEqual(obmep.ano_da_pasta("2014"), 2014)

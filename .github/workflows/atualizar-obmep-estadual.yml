@@ -1,0 +1,47 @@
+name: Verificar novas medalhas estaduais da OBMEP
+
+on:
+  push:
+    branches:
+      - feat/obmep-estadual-automatica
+  schedule:
+    # Toda terça-feira, fora do pico de início da hora (UTC).
+    - cron: "17 13 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atualizar-obmep-estadual
+  cancel-in-progress: false
+
+jobs:
+  gerar-base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: pip install -r requirements.txt pypdf
+      - name: Executar testes
+        run: python -m unittest discover -s tests -v
+      - name: Gerar base completa com fontes atualizadas
+        run: python build_db.py --refresh
+      - name: Disponibilizar base gerada para publicação
+        uses: actions/upload-artifact@v4
+        with:
+          name: medalhas-db-atualizada
+          path: data/medalhas.db
+          if-no-files-found: error
+          retention-days: 30
+      - name: Resumo
+        run: |
+          echo "## Base de dados gerada" >> "$GITHUB_STEP_SUMMARY"
+          echo "A coleta completa terminou sem falhas. O arquivo `medalhas.db` está disponível no artefato desta execução por 30 dias." >> "$GITHUB_STEP_SUMMARY"
+          echo "A publicação no medalhas.online ainda exige a etapa de deploy autorizada pelo mantenedor do projeto." >> "$GITHUB_STEP_SUMMARY"

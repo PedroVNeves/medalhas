@@ -17,7 +17,7 @@ REDES = ((".do.htm", "Pública"), (".privada.do.htm", "Privada"))
 NIVEIS = ("1", "2", "3")
 ESFERAS = {"E": "Estadual", "M": "Municipal", "F": "Federal", "P": "Privada"}
 COLUNAS = {"nome": "nome", "escola": "escola", "tipo": "tipo", "municipio": "municipio", "município": "municipio",
-           "uf": "uf", "medalha": "medalha"}
+           "uf": "uf", "medalha": "medalha", "medalha estadual": "medalha", "medalha regional": "medalha"}
 
 
 def pastas_das_edicoes() -> list[str]:
