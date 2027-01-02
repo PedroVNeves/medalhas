@@ -10,7 +10,7 @@ tabelas, cada um num formato, muitos difíceis de achar. O Medalhas coleta essas
 quando duas premiações são da mesma pessoa ou da mesma escola, e deixa tudo pesquisável. Cada premiação
 mantém o link da página oficial de onde veio, para conferência.
 
-Hoje são **27 olimpíadas**, de **1979 a 2026**: cerca de **1 milhão de premiações** (877 mil menções honrosas,
+Hoje são **28 olimpíadas**, de **1979 a 2026**: cerca de **1 milhão de premiações** (877 mil menções honrosas,
 quase todas da OBMEP) de **701 mil alunos**, **61 mil escolas** e **5.600 cidades**.
 
 > Projeto pessoal e independente, feito por **Pedro Neves**. Não tem vínculo com as olimpíadas, a SBM, o
@@ -88,6 +88,7 @@ ar não derruba a geração da base: ela é avisada no fim e as outras entram.
 | **OBM** | 1979–2026 | `www.obm.org.br/premiados-obm-<ano>/` | nome, cidade/UF, nível, nota, prêmio (inclui menção honrosa e os prêmios antigos, como "1º Prêmio") |
 | **OBI** | 2005–2026 | `olimpiada.ic.unicamp.br/passadas/OBI<ano>/qmerito/…` | nome, escola, cidade, UF, modalidade/nível, medalha, honra ao mérito |
 | **OBQ** | 2025–2026 | `obquimica.org/noticias/resultado[-final]-obq-<ano>` → PDF por modalidade | estado, nome, série, escola, nota e faixa (ouro… menção) |
+| **ONEE** | 2025; novas edições quando a lista nacional completa é publicada em PDF | `onee.org.br/wp-content/uploads/<ano>/…` (PDF oficial) e índice público de mídias | nome, escola, município, UF e medalha; não informa nível nem nota |
 | **OMIF** | 2018, 2020–2026 | `omif.com.br/imprensa/<ano>` → PDFs | nome, instituição (instituto + campus) e medalha |
 | **Itabirana (OITM)** | 2018–2026 (sem 2023) | `olimpiadaitabirana.com.br/noticias/premiados<ano>/` → PDFs | nome, nível, escola, faixa e a etapa "Elas em Destaque"; cidade só em 2018–2019 |
 | **Mineira (OMM)** | 2008–2009, 2011–2019, 2024–2026 | `sites.google.com/view/omm-rmm/acervo` → PDFs no Google Drive | nome, escola, cidade, nível e prêmio (só medalhas em 2009 e 2011); desde 2024, também a premiação exclusiva para escolas municipais e estaduais |
@@ -115,6 +116,7 @@ seu formato no início do arquivo. Três PDFs da OMM (2008 e 2025, níveis 2 e 3
 | **OBFEP**, **ONHB**, **Canguru** | Site fora do ar na coleta ou sem lista pública de premiados. |
 | **Olimpíadas estaduais** | A maioria não publica lista (a Mineira publica e está na base). A Olimpíada Alagoana de Matemática (OAM), por exemplo, só divulga números e alguns nomes. São Paulo (OMASP/OMESP) publica PDFs, ainda não coletados. |
 | **OBQ antes de 2025** | O link do resultado nacional de 2024 está quebrado no site da OBQ e os anos anteriores não estão mais publicados; os sites estaduais trazem só os premiados de cada estado. |
+| **ONEE 2026 (painel nominal)** | O resultado foi disponibilizado em um painel interativo carregado por JavaScript. Enquanto não houver um arquivo oficial completo (PDF/planilha) com endereço estável para a coleta, esta implementação não infere registros a partir do HTML inicial do painel. |
 | **OMM 2004 a 2007** e **2010** | O acervo oficial cita essas edições, mas sem link para a lista de premiados. Não houve olimpíada de 2020 a 2023. |
 | **Itabirana 2023** | O PDF é uma imagem escaneada, sem texto. |
 | **OMIF 2019** e **2024** | 2019 só publicou os classificados; não houve edição em 2024 (a de 2023 terminou em 2024). |
@@ -292,6 +294,8 @@ conferidas ao importar o módulo):
 | Cone Sul | Cone Sul, PAGMO | 260 | 190 | 140 | 100 |
 | Ibero | Ibero, EGMO, APMO, IMC, EGOI, IOAI | 320 | 240 | 170 | 120 |
 | IMO | IMO | 600 | 400 | 280 | 170 |
+
+**ONEE:** é uma olimpíada de abrangência nacional e permanece classificada como nacional no catálogo. Apenas para o cálculo da pontuação própria do Medalhas, utiliza os valores do degrau Regional (Ouro 80, Prata 48, Bronze 24 e Menção 8), em razão do contexto e da proposta introdutória e aplicada da competição. Essa escolha é uma decisão editorial do projeto, não uma classificação oficial da ONEE.
 
 Regras da escala: ouro OBM = 2× ouro OBMEP; bronze OBM > ouro OBMEP; bronze Ibero > prata OBM; bronze IMO >
 prata Ibero; Cone Sul entre OBM e Ibero; regionais entre a entrada e a OBMEP; em todo degrau a menção honrosa

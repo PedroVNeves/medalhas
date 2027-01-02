@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from medalhas.adaptadores import coletores
-from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, letras, obi, obm, obmep, obq, omif, omm
+from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, letras, obi, obm, obmep, obq, omif, omm, onee
 from medalhas.adaptadores.http import limites, robos
 from medalhas.adaptadores.http.api_v1 import ParametroInvalido, parametros
 from medalhas.adaptadores.sqlite import conexao
@@ -720,6 +720,237 @@ class TestRevisao(unittest.TestCase):
                   "<table><tr><th>Name</th><th>Team</th><th>Award</th></tr>"
                   "<tr><td>Ana Lima</td><td>Brazil</td><td>Gold</td></tr></table>")
         self.assertEqual([r["nome"] for r in ioai.ler_resultados(pagina)], ["Ana Lima"])
+
+
+class TestONEE(unittest.TestCase):
+    """Leitura da relação oficial de medalhistas da ONEE e descoberta de novas edições."""
+
+    @staticmethod
+    def linhas_pdf_2025():
+        """Formato de três categorias da lista oficial de 2025, com nomes pessoais anonimizados."""
+        cabecalho = [
+            (20, "ICONE"), (95, "CATEGORIA"), (230, "NOME DO ESTUDANTE"),
+            (410, "ESCOLA DO ESTUDANTE"), (630, "PROFESSOR ASSOCIADO"),
+            (860, "CIDADE"), (1020, "UF"),
+        ]
+        linhas = [
+            [(20, "🥇"), (95, "OURO"), (230, "ALUNO EXEMPLO OURO"),
+             (410, "ESCOLA EXEMPLO OURO"),
+             (630, "PROFESSOR EXEMPLO OURO"), (860, "SANTANA"), (1020, "AMAPA")],
+            [(20, "🥈"), (95, "PRATA"), (230, "ALUNO EXEMPLO PRATA"),
+             (410, "ESCOLA EXEMPLO PRATA"), (630, "PROFESSOR EXEMPLO PRATA"),
+             (860, "TERESINA"), (1020, "PIAUI")],
+            [(20, "🥉"), (95, "BRONZE"), (230, "ALUNO EXEMPLO BRONZE"),
+             (410, "ESCOLA EXEMPLO BRONZE"),
+             (630, "PROFESSOR EXEMPLO BRONZE"), (860, "ITABAIANA"), (1020, "SERGIPE")],
+        ]
+        return [(0, cabecalho), *[(i * 10 + 10, linha) for i, linha in enumerate(linhas)]]
+
+    def test_catalogo_usa_nome_completo_e_escala_nacional(self):
+        olimp = CATALOGO["ONEE"]
+        self.assertEqual(olimp.nome, "Olimpíada Nacional de Eficiência Energética")
+        self.assertEqual(olimp.area, "Energia")
+        self.assertEqual(olimp.escala, "REGIONAL")
+        self.assertIsNone(olimp.tabela_impa)
+
+    def test_le_trecho_real_do_pdf_oficial_com_as_tres_medalhas(self):
+        posicionadas = self.linhas_pdf_2025()
+        with mock.patch.object(onee, "linhas", return_value=posicionadas):
+            resultado = onee.ler_pdf([object()], 2025)
+
+        self.assertEqual(
+            [(r["nome"], r["medalha"], r["municipio"], r["uf"]) for r in resultado],
+            [
+                ("ALUNO EXEMPLO OURO", "Ouro", "SANTANA", "AP"),
+                ("ALUNO EXEMPLO PRATA", "Prata", "TERESINA", "PI"),
+                ("ALUNO EXEMPLO BRONZE", "Bronze", "ITABAIANA", "SE"),
+            ],
+        )
+        self.assertEqual(resultado[0]["escola"], "ESCOLA EXEMPLO OURO")
+        self.assertEqual(onee._premio("MENÇÃO HONROSA"), "Menção Honrosa")
+
+    def test_cabecalho_geometrico_aceita_rotulos_divididos_em_trechos(self):
+        posicionadas = self.linhas_pdf_2025()
+        posicionadas[0] = (0, [
+            (20, "ICONE"), (95, "CATEGORIA"), (230, "NOME"), (260, "DO"),
+            (285, "ESTUDANTE"), (410, "ESCOLA"), (450, "DO"), (480, "ESTUDANTE"),
+            (630, "PROFESSOR"), (700, "ASSOCIADO"), (860, "CIDADE"), (1020, "UF"),
+        ])
+        with mock.patch.object(onee, "linhas", return_value=posicionadas):
+            resultado = onee.ler_pdf([object()], 2025)
+        self.assertEqual(
+            [(r["nome"], r["medalha"], r["uf"]) for r in resultado],
+            [
+                ("ALUNO EXEMPLO OURO", "Ouro", "AP"),
+                ("ALUNO EXEMPLO PRATA", "Prata", "PI"),
+                ("ALUNO EXEMPLO BRONZE", "Bronze", "SE"),
+            ],
+        )
+
+    def test_fallback_layout_le_pdf_quando_visitor_nao_separa_os_trechos(self):
+        class PaginaLayout:
+            def extract_text(self, extraction_mode=None):
+                self.assertion_mode = extraction_mode
+                colunas = [0, 6, 16, 37, 59, 82, 93]
+                def linha(valores):
+                    partes = [" "] * 125
+                    for inicio, valor in zip(colunas, valores):
+                        partes[inicio:inicio + len(valor)] = valor
+                    return "".join(partes).rstrip()
+                return "\n".join([
+                    linha(["ICONE", "CATEGORIA", "NOME DO ESTUDANTE", "ESCOLA DO ESTUDANTE",
+                           "PROFESSOR ASSOCIADO", "CIDADE", "UF"]),
+                    linha(["", "OURO", "ALUNO OURO", "ESCOLA OURO", "PROF OURO", "FORTALEZA", "CE"]),
+                    linha(["", "PRATA", "ALUNO PRATA", "ESCOLA PRATA", "PROF PRATA", "SOBRAL", "CE"]),
+                    linha(["", "BRONZE", "ALUNO BRONZE", "ESCOLA BRONZE", "PROF BRONZE", "TIANGUA", "CE"]),
+                ])
+
+        pagina = PaginaLayout()
+        with mock.patch.object(onee, "linhas", return_value=[]):
+            resultado = onee.ler_pdf([pagina], 2025)
+        self.assertEqual([r["medalha"] for r in resultado], ["Ouro", "Prata", "Bronze"])
+        self.assertEqual(resultado[0]["nome"], "ALUNO OURO")
+        self.assertEqual(resultado[0]["uf"], "CE")
+        self.assertEqual(pagina.assertion_mode, "layout")
+
+    def test_layout_alinha_colunas_quando_categoria_perde_o_espaco_da_coluna_icone(self):
+        class PaginaSemRecuo:
+            def extract_text(self, extraction_mode=None):
+                if extraction_mode != "layout":
+                    return ""
+                def linha(posicoes, valores):
+                    partes = [" "] * 110
+                    for inicio, valor in zip(posicoes, valores):
+                        partes[inicio:inicio + len(valor)] = valor
+                    return "".join(partes).rstrip()
+
+                return "\n".join([
+                    linha(
+                        [0, 6, 16, 37, 59, 82, 93],
+                        ["ICONE", "CATEGORIA", "NOME DO ESTUDANTE", "ESCOLA DO ESTUDANTE",
+                         "PROFESSOR ASSOCIADO", "CIDADE", "UF"],
+                    ),
+                    linha([0, 10, 31, 53, 76, 87],
+                          ["OURO", "ALUNO OURO", "ESCOLA OURO", "PROF OURO", "FORTALEZA", "CE"]),
+                    linha([0, 10, 31, 53, 76, 87],
+                          ["PRATA", "ALUNO PRATA", "ESCOLA PRATA", "PROF PRATA", "SOBRAL", "CE"]),
+                    linha([0, 10, 31, 53, 76, 87],
+                          ["BRONZE", "ALUNO BRONZE", "ESCOLA BRONZE", "PROF BRONZE", "TIANGUA", "CE"]),
+                ])
+
+        with mock.patch.object(onee, "linhas", return_value=[]):
+            resultado = onee.ler_pdf([PaginaSemRecuo()], 2025)
+
+        self.assertEqual(
+            [(r["nome"], r["escola"], r["municipio"], r["uf"], r["medalha"]) for r in resultado],
+            [
+                ("ALUNO OURO", "ESCOLA OURO", "FORTALEZA", "CE", "Ouro"),
+                ("ALUNO PRATA", "ESCOLA PRATA", "SOBRAL", "CE", "Prata"),
+                ("ALUNO BRONZE", "ESCOLA BRONZE", "TIANGUA", "CE", "Bronze"),
+            ],
+        )
+
+    def test_recusa_pdf_sem_uma_das_categorias_principais(self):
+        posicionadas = self.linhas_pdf_2025()[:-1]
+        with mock.patch.object(onee, "linhas", return_value=posicionadas):
+            with self.assertRaisesRegex(LookupError, "não contém todas as categorias"):
+                onee.ler_pdf([object()], 2025)
+
+    def test_fallback_tenta_texto_simples_quando_layout_falha_e_le_mencao(self):
+        class PaginaTexto:
+            def __init__(self):
+                self.modos = []
+
+            def extract_text(self, extraction_mode=None):
+                self.modos.append(extraction_mode)
+                if extraction_mode == "layout":
+                    raise ValueError("modo layout indisponível nesta página")
+                colunas = [0, 8, 24, 52, 83, 124, 148]
+
+                def linha(valores):
+                    partes = [" "] * 180
+                    for inicio, valor in zip(colunas, valores):
+                        partes[inicio:inicio + len(valor)] = valor
+                    return "".join(partes).rstrip()
+
+                return "\n".join([
+                    linha(["ICONE", "CATEGORIA", "NOME DO ESTUDANTE", "ESCOLA DO ESTUDANTE",
+                           "PROFESSOR ASSOCIADO", "CIDADE", "UF"]),
+                    linha(["", "OURO", "ALUNO OURO", "ESCOLA OURO", "PROF OURO", "FORTALEZA", "CE"]),
+                    linha(["", "PRATA", "ALUNO PRATA", "ESCOLA PRATA", "PROF PRATA", "SOBRAL", "CE"]),
+                    linha(["", "BRONZE", "ALUNO BRONZE", "ESCOLA BRONZE", "PROF BRONZE", "TIANGUA", "CE"]),
+                    linha(["⭐", "MENCAO HONROSA", "ALUNO MENCAO", "ESCOLA MENCAO",
+                           "PROF MENCAO", "TIANGUA", "CE"]),
+                ])
+
+        pagina = PaginaTexto()
+        with mock.patch.object(onee, "linhas", return_value=[]):
+            resultado = onee.ler_pdf([pagina], 2025)
+
+        self.assertEqual(pagina.modos, ["layout", None])
+        self.assertEqual(
+            [(r["nome"], r["medalha"], r["uf"]) for r in resultado],
+            [
+                ("ALUNO OURO", "Ouro", "CE"),
+                ("ALUNO PRATA", "Prata", "CE"),
+                ("ALUNO BRONZE", "Bronze", "CE"),
+                ("ALUNO MENCAO", "Menção Honrosa", "CE"),
+            ],
+        )
+
+    def test_descobre_nova_edicao_em_pdf_oficial_do_indice_de_midias(self):
+        indice = [
+            {
+                "title": {"rendered": "ONEE 2027 - Medalhistas"},
+                "slug": "onee-2027-medalhistas",
+                "source_url": "https://onee.org.br/wp-content/uploads/2027/10/2027_ONEE_MEDALHISTAS.pdf",
+            },
+            {
+                "title": {"rendered": "Professores premiados ONEE 2027"},
+                "slug": "onee-2027-professores-premiados",
+                "source_url": "https://onee.org.br/wp-content/uploads/2027/10/2027_ONEE_PROFESSORES.pdf",
+            },
+            {
+                "title": {"rendered": "ONEE 2027 - Medalhistas"},
+                "slug": "onee-2027-medalhistas",
+                "source_url": "https://exemplo.org/2027_ONEE_MEDALHISTAS.pdf",
+            },
+        ]
+        with mock.patch.object(onee, "baixar", return_value=__import__("json").dumps(indice)):
+            resultado = onee.edicoes(log=lambda _: None)
+
+        self.assertEqual(resultado[2025], onee.RESULTADOS[2025])
+        self.assertEqual(
+            resultado[2027],
+            "https://onee.org.br/wp-content/uploads/2027/10/2027_ONEE_MEDALHISTAS.pdf",
+        )
+        self.assertNotIn(2026, resultado)
+
+    def test_coletor_preserva_fonte_e_nao_inventa_nivel_ou_nota(self):
+        registro = {
+            "nome": "ALUNO DE TESTE",
+            "escola": "ESCOLA DE TESTE",
+            "municipio": "FORTALEZA",
+            "uf": "CE",
+            "premio": "OURO",
+            "medalha": "Ouro",
+        }
+        with (
+            mock.patch.object(onee, "edicoes", return_value={2025: onee.RESULTADOS[2025]}),
+            mock.patch.object(onee, "baixar_bytes", return_value=b"%PDF-falso"),
+            mock.patch.object(onee, "paginas", return_value=[object()]),
+            mock.patch.object(onee, "ler_pdf", return_value=[registro]),
+            mock.patch.object(onee, "registrar_periodo"),
+        ):
+            resultado = onee.coletar(log=lambda _: None)
+
+        self.assertEqual(len(resultado), 1)
+        self.assertEqual(resultado[0]["competicao"], "ONEE")
+        self.assertEqual(resultado[0]["ano"], 2025)
+        self.assertEqual(resultado[0]["uf"], "CE")
+        self.assertIsNone(resultado[0]["nivel"])
+        self.assertIsNone(resultado[0]["pontos"])
+        self.assertEqual(resultado[0]["fonte"], onee.RESULTADOS[2025])
 
 
 class TestDownload(unittest.TestCase):
