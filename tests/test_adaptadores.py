@@ -8,7 +8,7 @@ from unittest import mock
 
 from medalhas.adaptadores import coletores
 from medalhas.adaptadores.coletores import aobm, egoi, ioai, itabirana, letras, obi, obm, obmep, obq, omif, omm, onee
-from medalhas.adaptadores.http import limites
+from medalhas.adaptadores.http import limites, robos
 from medalhas.adaptadores.http.api_v1 import ParametroInvalido, parametros
 from medalhas.adaptadores.sqlite import conexao
 from medalhas.dominio.olimpiadas import CATALOGO
@@ -530,6 +530,22 @@ class TestLimites(unittest.TestCase):
         self.assertEqual((ok, cab["X-RateLimit-Scope"]), (False, "min"))
         self.assertTrue(self.limitador.consumir("teste", "2.2.2.2")[0])   # outro IP tem a própria cota
 
+    def test_cota_do_site_por_minuto_e_por_dia(self):
+        relogio = mock.patch.object(limites.time, "monotonic", return_value=0.0)
+        with relogio as agora:
+            minuto = [self.limitador.consumir("site", "1.1.1.1")[0] for _ in range(121)]
+            self.assertEqual((minuto.count(True), minuto[-1]), (120, False))
+            self.assertTrue(self.limitador.consumir("site", "2.2.2.2")[0])
+
+            aceitas = 0
+            for passo in range(4000):   # um pedido por segundo: nunca passa do limite por minuto
+                agora.return_value = 1000.0 + passo
+                permitido, cab = self.limitador.consumir("site", "3.3.3.3")
+                aceitas += permitido
+            self.assertEqual((aceitas, cab["X-RateLimit-Scope"]), (3000, "dia"))
+            self.assertGreater(int(cab["Retry-After"]), 0)
+            self.assertTrue(self.limitador.consumir("site", "2.2.2.2")[0])
+
     def test_teto_diario_vira_a_meia_noite_de_brasilia(self):
         import time
         from datetime import datetime
@@ -550,6 +566,83 @@ class TestLimites(unittest.TestCase):
             self.assertEqual([conexoes.entrar("5.5.5.5") for _ in range(3)], [True, True, False])
             conexoes.sair("5.5.5.5")
             self.assertTrue(conexoes.entrar("5.5.5.5"))
+
+
+class TestRecusas(unittest.TestCase):
+    def test_resumo_conta_ips_diferentes_por_motivo_e_recomeca(self):
+        recusas = limites.Recusas()
+        with mock.patch.object(limites.time, "monotonic", return_value=5000.0) as agora:
+            self.assertIsNone(recusas.resumo())   # nada a dizer
+            for ip in ("192.0.2.1", "192.0.2.1", "192.0.2.2"):
+                recusas.registrar("conjunta", ip)
+            recusas.registrar("dia", "192.0.2.1")
+            agora.return_value += limites.REGISTRO_A_CADA - 1
+            self.assertIsNone(recusas.resumo())   # ainda cedo
+            agora.return_value += 1
+            self.assertEqual(recusas.resumo(), {"evento": "recusas", "minutos": 10, "motivos": {
+                "conjunta": {"recusas": 3, "ips": 2}, "dia": {"recusas": 1, "ips": 1}}})
+            self.assertIsNone(recusas.resumo())
+        self.assertNotIn("192.0.2", repr(vars(recusas)))
+
+
+class TestBuscadores(unittest.TestCase):
+    """Google e Bing confirmados pelo DNS (simulado)."""
+    GOOGLE = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+    BING = "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+
+    def conferir(self, agente, reverso, volta="192.0.2.1", ip="192.0.2.1"):
+        def nome_reverso(_ip):
+            if isinstance(reverso, Exception):
+                raise reverso
+            return reverso, [], [_ip]
+        with mock.patch.dict(robos._conferidos, clear=True), \
+                mock.patch.object(robos.socket, "gethostbyaddr", side_effect=nome_reverso) as dns, \
+                mock.patch.object(robos.socket, "getaddrinfo", return_value=[(0, 0, 0, "", (volta, 0))]):
+            respostas = {robos.buscador_confirmado(ip, agente) for _ in range(3)}
+            self.assertEqual(len(respostas), 1)
+            return respostas.pop(), dns.call_count
+
+    def test_verdadeiros_sao_confirmados_com_uma_consulta_so(self):
+        self.assertEqual(self.conferir(self.GOOGLE, "crawl-192-0-2-1.googlebot.com"), (True, 1))
+        self.assertEqual(self.conferir(self.BING, "msnbot-192-0-2-1.search.msn.com"), (True, 1))
+        self.assertEqual(self.conferir(self.GOOGLE, "crawl.googlebot.com", "2001:db8::1", "2001:DB8:0::1"), (True, 1))
+
+    def test_falsos_e_falhas_nao_passam(self):
+        for nome, args in {
+            "outro domínio": (self.GOOGLE, "vps.exemplo.com"),
+            "domínio parecido": (self.GOOGLE, "crawl.falsogooglebot.com"),
+            "domínio no meio": (self.GOOGLE, "googlebot.com.exemplo.com"),
+            "nome não volta ao IP": (self.GOOGLE, "crawl.googlebot.com", "198.51.100.7"),
+            "Google dizendo ser Bing": (self.BING, "crawl.googlebot.com"),
+            "DNS falhou": (self.GOOGLE, OSError("sem resposta")),
+        }.items():
+            with self.subTest(nome):
+                self.assertEqual(self.conferir(*args), (False, 1))
+
+    def test_navegador_comum_e_ip_invalido_nem_consultam_o_dns(self):
+        self.assertEqual(self.conferir("Mozilla/5.0 Chrome/159.0.0.0", "crawl.googlebot.com"), (False, 0))
+        self.assertEqual(self.conferir(self.GOOGLE, "crawl.googlebot.com", ip="exemplo.com"), (False, 0))
+
+    def test_dns_lento_nao_segura_a_resposta(self):
+        import threading
+        solta = threading.Event()
+        try:
+            with mock.patch.dict(robos._conferidos, clear=True), mock.patch.object(robos, "ESPERA_DNS", 0.05), \
+                    mock.patch.object(robos.socket, "gethostbyaddr", side_effect=lambda _ip: solta.wait(5)):
+                self.assertFalse(robos.buscador_confirmado("192.0.2.1", self.GOOGLE))
+        finally:
+            solta.set()
+
+
+class TestSuspeito(unittest.TestCase):
+    def test_so_o_chrome_145_no_windows(self):
+        windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/{} Safari/537.36"
+        self.assertTrue(robos.suspeito(windows.format("145.0.0.0")))
+        for agente in (windows.format("159.0.0.0"), windows.format("145.0.0.0") + " Edg/145.0.0.0",
+                       windows.format("145.0.0.0") + " OPR/129.0.0.0", "curl/8.0", "",
+                       "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/145.0.0.0 Mobile Safari/537.36"):
+            with self.subTest(agente):
+                self.assertFalse(robos.suspeito(agente))
 
 
 class SessaoFalsa:

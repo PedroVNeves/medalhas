@@ -20,7 +20,11 @@ GRUPOS = {
     "v1": {"quantidade": 60, "janela": 60, "por_dia": 2000},        # API pública
     # downloads de arquivos: a base inteira tem ~7 MB compactada, e 10 GB/mês é a cota grátis do Hosting
     "exportar": {"quantidade": 5, "janela": 3600, "por_dia": 10},
-    "site": {"quantidade": 600, "janela": 60, "por_dia": None},      # API usada pelas páginas do site
+    # páginas e API usada por elas: abrir um perfil gasta 2. O teto diário barra quem varre o site inteiro
+    # devagar (em dez/2026 um robô fez 96/min por dias) e deixa folga para uma escola que sai por um IP só
+    "site": {"quantidade": 120, "janela": 60, "por_dia": 3000},
+    # cota conjunta: todos os IPs que se identificam como o robô de coleta (robos.suspeito) dividem esta
+    "suspeito": {"quantidade": 10, "janela": 60, "por_dia": None},
 }
 
 ABUSO_REJEICOES = 30      # recusas (429) dentro de ABUSO_JANELA segundos...
@@ -31,6 +35,7 @@ MAX_CONEXOES = 64         # conexões abertas ao mesmo tempo (todos os IPs)
 MAX_CONEXOES_IP = 12      # conexões abertas ao mesmo tempo por IP
 MAX_CONSULTAS = 8         # consultas à base rodando ao mesmo tempo
 ESPERA_CONSULTA = 10      # segundos esperando vaga antes de responder 503
+REGISTRO_A_CADA = 10 * 60  # segundos entre as linhas de log com o resumo das recusas
 SEM_LIMITE = 10**9        # cota "infinita" (limite desligado com 0 na linha de comando)
 # O teto diário vira à meia-noite de Brasília, não à do servidor (o Cloud Run roda em UTC, que daria 21h).
 # Horário fixo: o Brasil não tem horário de verão desde 2019.
@@ -82,10 +87,17 @@ class Limitador:
             self._recusas.pop(ip, None)
 
     # ------------------------------------------------ cota por grupo
-    def consumir(self, grupo: str, ip: str) -> tuple[bool, dict]:
+    def no_teto_diario(self, grupo: str, ip: str) -> bool:
+        """O IP já gastou o teto diário do grupo."""
+        por_dia = GRUPOS[grupo]["por_dia"]
+        with self._lock:
+            dia = self._dia.get((grupo, ip))
+            return bool(por_dia and dia and dia[0] == _hoje() and dia[1] >= por_dia)
+
+    def consumir(self, grupo: str, ip: str, sem_teto_diario: bool = False) -> tuple[bool, dict]:
         """Gasta uma ficha. Devolve (permitido, cabeçalhos X-RateLimit-* / Retry-After)."""
         g = GRUPOS[grupo]
-        qtd, janela, por_dia = g["quantidade"], g["janela"], g["por_dia"]
+        qtd, janela, por_dia = g["quantidade"], g["janela"], None if sem_teto_diario else g["por_dia"]
         agora, hoje, chave = time.monotonic(), _hoje(), (grupo, ip)
         por = "min" if janela == 60 else "h" if janela == 3600 else f"{janela}s"
         cab = {"X-RateLimit-Limit": f"{qtd}/{por}" + (f", {por_dia}/dia" if por_dia else "")}
@@ -162,14 +174,46 @@ class Conexoes:
                 del self._por_ip[ip]
 
 
+class Recusas:
+    """Conta as recusas por motivo e quantos IPs diferentes houve, para saber se quem abusa usa poucos ou muitos.
+
+    Nenhum IP é guardado nem sai no log: a contagem usa hash(), que o Python sorteia a cada processo."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._motivos: dict = {}     # motivo -> [recusas, {hash do IP}]
+        self._desde = 0.0            # instante da primeira recusa ainda não registrada
+
+    def registrar(self, motivo: str, ip: str) -> None:
+        """Conta uma recusa."""
+        with self._lock:
+            if not self._motivos:
+                self._desde = time.monotonic()
+            contagem = self._motivos.setdefault(motivo, [0, set()])
+            contagem[0] += 1
+            contagem[1].add(hash(ip))
+
+    def resumo(self) -> dict | None:
+        """O resumo a registrar, quando já se passaram REGISTRO_A_CADA segundos da primeira recusa; a contagem
+        recomeça. Senão, None."""
+        with self._lock:
+            passou = time.monotonic() - self._desde
+            if not self._motivos or passou < REGISTRO_A_CADA:
+                return None
+            motivos, self._motivos = self._motivos, {}
+        return {"evento": "recusas", "minutos": round(passou / 60),
+                "motivos": {m: {"recusas": n, "ips": len(ips)} for m, (n, ips) in sorted(motivos.items())}}
+
+
 def configurar(api_por_minuto: int | None = None, api_por_dia: int | None = None,
                exportacoes_por_hora: int | None = None, site_por_minuto: int | None = None,
-               consultas_simultaneas: int | None = None, conexoes_por_ip: int | None = None) -> None:
+               site_por_dia: int | None = None, consultas_simultaneas: int | None = None,
+               conexoes_por_ip: int | None = None) -> None:
     """Ajusta os limites (None mantém o padrão; 0 remove o limite de cota)."""
     global MAX_CONSULTAS, MAX_CONEXOES_IP, consultas
     for valor, grupo, campo in ((api_por_minuto, "v1", "quantidade"), (api_por_dia, "v1", "por_dia"),
                                 (exportacoes_por_hora, "exportar", "quantidade"),
-                                (site_por_minuto, "site", "quantidade")):
+                                (site_por_minuto, "site", "quantidade"), (site_por_dia, "site", "por_dia")):
         if valor is not None:
             GRUPOS[grupo][campo] = valor if valor > 0 else (None if campo == "por_dia" else SEM_LIMITE)
     if consultas_simultaneas:
@@ -191,4 +235,5 @@ def resumo() -> dict:
 
 limitador = Limitador()
 conexoes = Conexoes()
+recusas = Recusas()
 consultas = threading.BoundedSemaphore(MAX_CONSULTAS)
